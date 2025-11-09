@@ -28,6 +28,7 @@ set(SOURCES
     src/ui/TerminalUI.cpp
     src/core/Sequencer.cpp
     src/core/AsciiMapper.cpp
+    src/core/PatternSequencer.cpp
 )
 
 # Create executable

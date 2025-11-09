@@ -28,6 +28,14 @@ Makefile
 # Compiled binary
 ascii-breakcore
 
+# Audio samples and assets (user-provided content)
+assets/samples/*.wav
+assets/samples/loop/*.wav
+
+# Keep directory structure but not content
+!assets/samples/.gitkeep
+!assets/samples/loop/.gitkeep
+
 # Audio recordings
 *.wav.bak
 recordings/

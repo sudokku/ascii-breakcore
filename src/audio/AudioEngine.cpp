@@ -165,6 +165,13 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
     for (auto& sample : samples_) {
         if (!sample->isPlaying()) continue;
         
+        // Check sample rate compatibility
+        if (sample->getSampleRate() != static_cast<int>(sampleRate_)) {
+            // Skip samples with mismatched sample rates for now
+            // TODO: Implement resampling
+            continue;
+        }
+        
         for (unsigned int frame = 0; frame < nFrames; ++frame) {
             float left = sample->getNextSample(0);
             float right = sample->getNextSample(sample->getChannels() > 1 ? 1 : 0);
@@ -179,16 +186,19 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
         backgroundLoopId_ < static_cast<int>(samples_.size())) {
         auto& loopSample = samples_[backgroundLoopId_];
         
-        for (unsigned int frame = 0; frame < nFrames; ++frame) {
-            if (!loopSample->isPlaying()) {
-                loopSample->trigger();  // Restart loop
+        // Check sample rate compatibility
+        if (loopSample->getSampleRate() == static_cast<int>(sampleRate_)) {
+            for (unsigned int frame = 0; frame < nFrames; ++frame) {
+                if (!loopSample->isPlaying()) {
+                    loopSample->trigger();  // Restart loop
+                }
+                
+                float left = loopSample->getNextSample(0);
+                float right = loopSample->getNextSample(loopSample->getChannels() > 1 ? 1 : 0);
+                
+                outputBuffer[frame * 2 + 0] += left * 0.3f;  // Lower volume for background
+                outputBuffer[frame * 2 + 1] += right * 0.3f;
             }
-            
-            float left = loopSample->getNextSample(0);
-            float right = loopSample->getNextSample(loopSample->getChannels() > 1 ? 1 : 0);
-            
-            outputBuffer[frame * 2 + 0] += left * 0.5f;  // Lower volume for background
-            outputBuffer[frame * 2 + 1] += right * 0.5f;
         }
     }
     

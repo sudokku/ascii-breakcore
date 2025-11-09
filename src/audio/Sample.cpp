@@ -50,7 +50,13 @@ bool Sample::load(const std::string& filepath) {
     std::cout << "Loaded sample: " << filepath 
               << " (" << frameCount_ << " frames, " 
               << channels_ << " channels, " 
-              << sampleRate_ << " Hz)" << std::endl;
+              << sampleRate_ << " Hz)";
+    
+    // Warn about sample rate mismatch
+    if (sampleRate_ != 44100) {
+        std::cout << " [WARNING: Sample rate mismatch! Expected 44100 Hz]";
+    }
+    std::cout << std::endl;
     
     return true;
 }
