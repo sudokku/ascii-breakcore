@@ -1,0 +1,14 @@
+# Place your audio samples here
+# Supported formats: WAV
+# 
+# Expected files based on config.json:
+# - kick.wav
+# - snare.wav
+# - hat.wav
+# - glitch.wav
+# - bass.wav
+# - clap.wav
+# - perc.wav
+# - amen.wav
+# - melody.wav (background loop)
+

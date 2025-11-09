@@ -1,0 +1,32 @@
+{
+  "default_bpm": 140.0,
+  "background_loop": "assets/samples/melody.wav",
+  "mappings": [
+    {
+      "key": "a",
+      "sample": "assets/samples/kick.wav",
+      "description": "Kick Drum"
+    },
+    {
+      "key": "s",
+      "sample": "assets/samples/snare.wav",
+      "description": "Snare"
+    },
+    {
+      "key": "d",
+      "sample": "assets/samples/hat.wav",
+      "description": "Hi-Hat"
+    },
+    {
+      "key": "k",
+      "sample": "assets/samples/clap.wav",
+      "description": "Clap"
+    },
+    {
+      "key": "l",
+      "sample": "assets/samples/perc.wav",
+      "description": "Percussion"
+    }
+  ]
+}
+
