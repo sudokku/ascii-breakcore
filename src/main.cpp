@@ -457,30 +457,82 @@ int main(int argc, char* argv[]) {
                 mvprintw(patternRow, 6, "\"%s\"", trackManager.getCurrentSeed().c_str());
                 patternRow++;
 
-                // Draw pattern steps with current position highlighted
-                mvprintw(patternRow, 0, "Step: ");
-                clrtoeol();
-                for (size_t i = 0; i < std::min(static_cast<size_t>(32), currentPattern.length()); i++)
+                patternRow++; // Empty line after seed
+                
+                // Draw pattern visualization (piano roll style)
+                std::vector<std::string> trackIds = {"kicks", "hats", "drums", "percs"};
+                std::vector<std::string> trackLabels = {"KICKS:", "HATS: ", "DRUMS:", "PERCS:"};
+                
+                for (size_t t = 0; t < trackIds.size(); t++)
                 {
-                    char displayChar = (currentPattern[i] == ' ') ? '.' : currentPattern[i];
-
-                    if (static_cast<int>(i) == currentStep)
+                    const auto* track = trackManager.getTrack(trackIds[t]);
+                    if (!track) continue;
+                    
+                    // Draw track label with color
+                    attron(COLOR_PAIR(2) | A_BOLD);
+                    mvprintw(patternRow, 0, "%s", trackLabels[t].c_str());
+                    attroff(COLOR_PAIR(2) | A_BOLD);
+                    
+                    // Draw 32 steps
+                    for (int step = 0; step < 32; step++)
                     {
-                        attron(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
-                        mvprintw(patternRow, 6 + i, "%c", displayChar);
-                        attroff(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                        // Count samples for this track at this step
+                        int count = 0;
+                        if (track->enabled && step < static_cast<int>(track->pattern.size()))
+                        {
+                            count = track->pattern[step].size();
+                        }
+                        
+                        // Choose character to display
+                        char displayChar = '.';
+                        if (count == 1) {
+                            displayChar = '#';
+                        } else if (count > 1 && count <= 9) {
+                            displayChar = '0' + count;
+                        } else if (count > 9) {
+                            displayChar = '+';
+                        }
+                        
+                        // Highlight current step
+                        if (step == currentStep) {
+                            attron(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                        }
+                        
+                        mvprintw(patternRow, 7 + step, "%c", displayChar);
+                        
+                        if (step == currentStep) {
+                            attroff(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                        }
                     }
-                    else
-                    {
-                        mvprintw(patternRow, 6 + i, "%c", displayChar);
+                    
+                    // Show track status (enabled/muted)
+                    if (track->enabled) {
+                        attron(COLOR_PAIR(2));
+                        mvprintw(patternRow, 41, "[#]");
+                        attroff(COLOR_PAIR(2));
+                    } else {
+                        attron(COLOR_PAIR(1) | A_DIM);
+                        mvprintw(patternRow, 41, "[ ]");
+                        attroff(COLOR_PAIR(1) | A_DIM);
                     }
+                    
+                    patternRow++;
                 }
-
-                mvprintw(patternRow + 1, 0, "      ");
-                mvprintw(patternRow + 1, 6 + currentStep, "^");
-                mvprintw(patternRow + 1, 6 + currentStep + 2, "[%d/32]", currentStep + 1);
-
-                patternRow += 2;
+                
+                // Draw beat markers (every 4 steps)
+                mvprintw(patternRow, 0, "      ");
+                for (int beat = 0; beat < 32; beat += 4) {
+                    mvprintw(patternRow, 7 + beat, "%d", beat);
+                }
+                patternRow++;
+                
+                // Draw current step indicator
+                mvprintw(patternRow, 0, "      ");
+                attron(COLOR_PAIR(3) | A_BOLD);
+                mvprintw(patternRow, 7 + currentStep, "^");
+                attroff(COLOR_PAIR(3) | A_BOLD);
+                
+                patternRow++;
             }
 
             patternRow++;
