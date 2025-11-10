@@ -1,5 +1,5 @@
 {
-  "default_bpm": 140.0,
+  "default_bpm": 174.0,
   "background_loops": [
     {
       "name": "Melody 1",
@@ -12,503 +12,140 @@
     {
       "name": "Melody 3",
       "file": "assets/samples/loop/melody-3.wav"
+    },
+    {
+      "name": "Melody 4",
+      "file": "assets/samples/loop/melody-4.wav"
+    },
+    {
+      "name": "Melody 5",
+      "file": "assets/samples/loop/melody-5.wav"
+    },
+    {
+      "name": "Melody 6",
+      "file": "assets/samples/loop/melody-6.wav"
+    },
+    {
+      "name": "Melody 7",
+      "file": "assets/samples/loop/melody-7.wav"
     }
   ],
-  "mappings": [
-    {
-      "key": "auto",
-      "sample": "assets/samples/clap-808.wav",
-      "description": "Clap 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/clap-analog.wav",
-      "description": "Clap Analog"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/clap-crushed.wav",
-      "description": "Clap Crushed"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/clap-fat.wav",
-      "description": "Clap Fat"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/clap-slapper.wav",
-      "description": "Clap Slapper"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/clap-tape.wav",
-      "description": "Clap Tape"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/cowbell-808.wav",
-      "description": "Cowbell 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/crash-808.wav",
-      "description": "Crash 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/crash-acoustic.wav",
-      "description": "Crash Acoustic"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/crash-noise.wav",
-      "description": "Crash Noise"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/crash-tape.wav",
-      "description": "Crash Tape"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-808.wav",
-      "description": "Hihat 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-acoustic01.wav",
-      "description": "Hihat Acoustic01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-acoustic02.wav",
-      "description": "Hihat Acoustic02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-analog.wav",
-      "description": "Hihat Analog"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-digital.wav",
-      "description": "Hihat Digital"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-dist01.wav",
-      "description": "Hihat Dist01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-dist02.wav",
-      "description": "Hihat Dist02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-electro.wav",
-      "description": "Hihat Electro"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-plain.wav",
-      "description": "Hihat Plain"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-reso.wav",
-      "description": "Hihat Reso"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/hihat-ring.wav",
-      "description": "Hihat Ring"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-808.wav",
-      "description": "Kick 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-acoustic01.wav",
-      "description": "Kick Acoustic01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-acoustic02.wav",
-      "description": "Kick Acoustic02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-big.wav",
-      "description": "Kick Big"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-classic.wav",
-      "description": "Kick Classic"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-cultivator.wav",
-      "description": "Kick Cultivator"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-deep.wav",
-      "description": "Kick Deep"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-dry.wav",
-      "description": "Kick Dry"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-electro01.wav",
-      "description": "Kick Electro01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-electro02.wav",
-      "description": "Kick Electro02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-floppy.wav",
-      "description": "Kick Floppy"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-gritty.wav",
-      "description": "Kick Gritty"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-heavy.wav",
-      "description": "Kick Heavy"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-newwave.wav",
-      "description": "Kick Newwave"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-oldschool.wav",
-      "description": "Kick Oldschool"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-plain.wav",
-      "description": "Kick Plain"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-slapback.wav",
-      "description": "Kick Slapback"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-softy.wav",
-      "description": "Kick Softy"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-stomp.wav",
-      "description": "Kick Stomp"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-tape.wav",
-      "description": "Kick Tape"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-thump.wav",
-      "description": "Kick Thump"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-tight.wav",
-      "description": "Kick Tight"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-tron.wav",
-      "description": "Kick Tron"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-vinyl01.wav",
-      "description": "Kick Vinyl01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-vinyl02.wav",
-      "description": "Kick Vinyl02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/kick-zapper.wav",
-      "description": "Kick Zapper"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/openhat-808.wav",
-      "description": "Openhat 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/openhat-acoustic01.wav",
-      "description": "Openhat Acoustic01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/openhat-analog.wav",
-      "description": "Openhat Analog"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/openhat-slick.wav",
-      "description": "Openhat Slick"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/openhat-tight.wav",
-      "description": "Openhat Tight"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-808.wav",
-      "description": "Perc 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-chirpy.wav",
-      "description": "Perc Chirpy"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-hollow.wav",
-      "description": "Perc Hollow"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-laser.wav",
-      "description": "Perc Laser"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-metal.wav",
-      "description": "Perc Metal"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-nasty.wav",
-      "description": "Perc Nasty"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-short.wav",
-      "description": "Perc Short"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-tambo.wav",
-      "description": "Perc Tambo"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-tribal.wav",
-      "description": "Perc Tribal"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/perc-weirdo.wav",
-      "description": "Perc Weirdo"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/ride-acoustic01.wav",
-      "description": "Ride Acoustic01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/ride-acoustic02.wav",
-      "description": "Ride Acoustic02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/shaker-analog.wav",
-      "description": "Shaker Analog"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/shaker-shuffle.wav",
-      "description": "Shaker Shuffle"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/shaker-suckup.wav",
-      "description": "Shaker Suckup"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-808.wav",
-      "description": "Snare 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-acoustic01.wav",
-      "description": "Snare Acoustic01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-acoustic02.wav",
-      "description": "Snare Acoustic02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-analog.wav",
-      "description": "Snare Analog"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-big.wav",
-      "description": "Snare Big"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-block.wav",
-      "description": "Snare Block"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-brute.wav",
-      "description": "Snare Brute"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-dist01.wav",
-      "description": "Snare Dist01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-dist02.wav",
-      "description": "Snare Dist02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-dist03.wav",
-      "description": "Snare Dist03"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-electro.wav",
-      "description": "Snare Electro"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-lofi01.wav",
-      "description": "Snare Lofi01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-lofi02.wav",
-      "description": "Snare Lofi02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-modular.wav",
-      "description": "Snare Modular"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-noise.wav",
-      "description": "Snare Noise"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-pinch.wav",
-      "description": "Snare Pinch"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-punch.wav",
-      "description": "Snare Punch"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-smasher.wav",
-      "description": "Snare Smasher"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-sumo.wav",
-      "description": "Snare Sumo"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-tape.wav",
-      "description": "Snare Tape"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-vinyl01.wav",
-      "description": "Snare Vinyl01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/snare-vinyl02.wav",
-      "description": "Snare Vinyl02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-808.wav",
-      "description": "Tom 808"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-acoustic01.wav",
-      "description": "Tom Acoustic01"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-acoustic02.wav",
-      "description": "Tom Acoustic02"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-analog.wav",
-      "description": "Tom Analog"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-chiptune.wav",
-      "description": "Tom Chiptune"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-fm.wav",
-      "description": "Tom Fm"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-lofi.wav",
-      "description": "Tom Lofi"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-rototom.wav",
-      "description": "Tom Rototom"
-    },
-    {
-      "key": "auto",
-      "sample": "assets/samples/tom-short.wav",
-      "description": "Tom Short"
+  "tracks": {
+    "hats": {
+      "name": "Hats",
+      "description": "Hi-hats and cymbals for groove",
+      "samples": [
+        {
+          "sample": "assets/samples/hihat-808.wav",
+          "description": "808 closed hihat"
+        },
+        {
+          "sample": "assets/samples/hihat-acoustic01.wav",
+          "description": "Acoustic hihat"
+        },
+        {
+          "sample": "assets/samples/hihat-analog.wav",
+          "description": "Analog hihat"
+        },
+        {
+          "sample": "assets/samples/openhat-808.wav",
+          "description": "808 open hihat"
+        },
+        {
+          "sample": "assets/samples/openhat-analog.wav",
+          "description": "Analog open hihat"
+        }
+      ]
+    },
+    "kicks": {
+      "name": "Kicks",
+      "description": "Kick drums for foundation",
+      "samples": [
+        {
+          "sample": "assets/samples/kick-808.wav",
+          "description": "Classic 808 kick"
+        },
+        {
+          "sample": "assets/samples/kick-acoustic01.wav",
+          "description": "Acoustic kick"
+        },
+        {
+          "sample": "assets/samples/kick-deep.wav",
+          "description": "Deep sub kick"
+        },
+        {
+          "sample": "assets/samples/kick-electro01.wav",
+          "description": "Electronic kick"
+        }
+      ]
+    },
+    "drums": {
+      "name": "Drums",
+      "description": "Snares and toms for rhythm",
+      "samples": [
+        {
+          "sample": "assets/samples/snare-808.wav",
+          "description": "808 snare"
+        },
+        {
+          "sample": "assets/samples/snare-acoustic01.wav",
+          "description": "Acoustic snare"
+        },
+        {
+          "sample": "assets/samples/snare-brute.wav",
+          "description": "Heavy snare"
+        },
+        {
+          "sample": "assets/samples/snare-electro.wav",
+          "description": "Electronic snare"
+        },
+        {
+          "sample": "assets/samples/tom-808.wav",
+          "description": "808 tom"
+        },
+        {
+          "sample": "assets/samples/tom-acoustic01.wav",
+          "description": "Acoustic tom"
+        }
+      ]
+    },
+    "percs": {
+      "name": "Percussion",
+      "description": "Claps, percs, and effects",
+      "samples": [
+        {
+          "sample": "assets/samples/clap-808.wav",
+          "description": "808 clap"
+        },
+        {
+          "sample": "assets/samples/clap-analog.wav",
+          "description": "Analog clap"
+        },
+        {
+          "sample": "assets/samples/perc-808.wav",
+          "description": "808 perc"
+        },
+        {
+          "sample": "assets/samples/perc-metal.wav",
+          "description": "Metallic perc"
+        },
+        {
+          "sample": "assets/samples/perc-laser.wav",
+          "description": "Laser perc"
+        },
+        {
+          "sample": "assets/samples/crash-808.wav",
+          "description": "808 crash"
+        },
+        {
+          "sample": "assets/samples/cowbell-808.wav",
+          "description": "808 cowbell"
+        },
+        {
+          "sample": "assets/samples/shaker-analog.wav",
+          "description": "Analog shaker"
+        }
+      ]
     }
-  ]
+  }
 }

@@ -1,8 +1,8 @@
 # 🎧 ASCII Breakcore Terminal
 
-A live-coding style terminal instrument that transforms ASCII text into breakcore beats. Type any string, and it becomes a 32-step rhythmic pattern that plays over background loops.
+A live-coding style terminal instrument with **4 independent audio tracks** (Hats, Kicks, Drums, Percs). Type any string to generate musically coherent breakcore patterns across all tracks, perfectly synced with background melodies.
 
-> **"Text art meets breakcore sampler"**
+> **"Multi-track text sequencer for breakcore"**
 
 ---
 
@@ -22,33 +22,77 @@ cmake .. && make
 
 ## 🎵 How It Works
 
-1. **Type a string** (e.g., "Hello Breakcore")
-2. **Press ENTER** → Your text becomes a 32-step beat pattern
-3. **Each character** deterministically triggers drum sounds
-4. **Press 1-3** to switch background melody loops live
-5. **Pattern loops** over the melody in sync
+1. **Type a string** (e.g., "breakcore")
+2. **Press ENTER** → Generates patterns across **4 independent tracks**
+3. **Toggle tracks** (h/k/d/p) to layer sounds
+4. **Switch melodies** (1-3) - auto-syncs BPM
+5. **Everything stays in sync** - tracks & melody reset together
 
-### Example
+### Multi-Track System
+
+Your input string generates patterns for **4 specialized tracks**:
+
 ```
-Input:  "boom bap"
-Result: b o o m   b a p   [24 silent steps]
-        ↓ ↓ ↓ ↓   ↓ ↓ ↓
-        Different sounds based on each character
+Input: "breakcore"
+   ↓
+[HATS]  ████░█░█  Dense 16th note grooves
+[KICKS] █░░░█░░░  Foundation on strong beats
+[DRUMS] ░░█░░█░█  Snares & toms (backbeat + fills)
+[PERCS] ░█░░█░░░  Sparse accents & effects
 ```
+
+### Track-Specific Patterns
+
+Each track generates its own musically appropriate pattern:
+
+- **HATS** (5 samples): Dense groove (every 2-4 steps, higher on even steps)
+- **KICKS** (4 samples): Foundation patterns (four-on-floor, syncopated, double-time, minimal)
+- **DRUMS** (6 samples): Snares/toms (backbeat, amen-style, syncopated, + fills)
+- **PERCS** (8 samples): Sparse accents (claps, percs, crashes, cowbell, shaker)
+
+### Auto-Sync System
+
+- **BPM Detection**: Automatically detects each melody's native tempo
+- **Auto-Sync**: Sets sequencer BPM to match the melody
+- **Reset on Change**: Switching melodies or patterns resets everything to step 0
+- **Perfect Timing**: All tracks and melody start together
 
 ---
 
 ## 🎮 Controls
 
-| Key | Action |
-|-----|--------|
-| **Type** | Build pattern (max 32 chars) |
-| **ENTER** | Play pattern |
-| **BACKSPACE** | Delete character |
-| **1-3** | Switch background loop |
-| **+/-** | Adjust BPM |
-| **Shift+R** | Reset pattern |
-| **Shift+Q** | Quit |
+### Edit Mode System
+The app has **two modes** to prevent accidental control triggers while typing:
+
+**🟢 CONTROL MODE** (default)
+- All controls (h/k/d/p, 1-7, +/-, Shift+E, etc.) are active
+- Press **Shift+E** to enter EDIT MODE
+
+**🟡 EDIT MODE** (seed editing)
+- Only typing, backspace, ENTER, and ESC work
+- All other controls are disabled
+- Press **ESC** to cancel and return to CONTROL MODE
+- Press **ENTER** to generate patterns and return to CONTROL MODE
+
+### Key Bindings
+
+| Key | Action | Available In |
+|-----|--------|--------------|
+| **Shift+E** | Enter EDIT MODE | Control Mode |
+| **Type** | Build seed (max 32 chars) | Edit Mode |
+| **ESC** | Cancel edit, return to CONTROL MODE | Edit Mode |
+| **ENTER** | Generate patterns & return to CONTROL MODE | Edit Mode |
+| **BACKSPACE** | Delete character | Edit Mode |
+| **h** | Toggle Hats track | Control Mode |
+| **k** | Toggle Kicks track | Control Mode |
+| **d** | Toggle Drums track | Control Mode |
+| **p** | Toggle Percs track | Control Mode |
+| **1-7** | Switch melody (auto-syncs BPM & resets) | Control Mode |
+| **+/-** | Adjust BPM | Control Mode |
+| **Shift+R** | Reset (sync all tracks & melody to start) | Control Mode |
+| **Shift+Q** | Quit | Control Mode |
+
+> **Tip:** Press **Shift+E** to start editing a seed. The UI shows "EDIT MODE" when active. Press ESC to exit without saving.
 
 ---
 
@@ -89,16 +133,41 @@ All samples are loaded in order. The pattern sequencer automatically maps ASCII 
 }
 ```
 
+### Track-Based Configuration
+```json
+{
+  "tracks": {
+    "hats": {
+      "name": "Hats",
+      "description": "Hi-hats and cymbals for groove",
+      "samples": [
+        {"sample": "assets/samples/hihat-808.wav", "description": "808 closed hihat"},
+        ...
+      ]
+    },
+    "kicks": { ... },
+    "drums": { ... },
+    "percs": { ... }
+  }
+}
+```
+
 ### Background Loops
 ```json
 {
   "background_loops": [
     {"name": "Melody 1", "file": "assets/samples/loop/melody-1.wav"},
     {"name": "Melody 2", "file": "assets/samples/loop/melody-2.wav"},
-    {"name": "Melody 3", "file": "assets/samples/loop/melody-3.wav"}
+    {"name": "Melody 3", "file": "assets/samples/loop/melody-3.wav"},
+    {"name": "Melody 4", "file": "assets/samples/loop/melody-4.wav"},
+    {"name": "Melody 5", "file": "assets/samples/loop/melody-5.wav"},
+    {"name": "Melody 6", "file": "assets/samples/loop/melody-6.wav"},
+    {"name": "Melody 7", "file": "assets/samples/loop/melody-7.wav"}
   ]
 }
 ```
+
+**Auto-Sync:** The program detects each melody's native BPM on startup and automatically syncs the sequencer when you switch melodies. All tracks reset together for perfect timing.
 
 ---
 
@@ -108,13 +177,14 @@ All samples are loaded in order. The pattern sequencer automatically maps ASCII 
 - **C++17** compiler (Clang/GCC)
 - **RtAudio** - Real-time audio playback
 - **libsndfile** - WAV file loading
+- **aubio** - Automatic BPM/tempo detection
 - **ncurses** - Terminal UI
 - **nlohmann-json** - Config parsing
 - **CMake 3.15+**
 
 ### Install on macOS
 ```bash
-brew install rtaudio libsndfile ncurses nlohmann-json cmake
+brew install rtaudio libsndfile aubio ncurses nlohmann-json cmake
 ```
 
 ### Audio Samples
@@ -129,27 +199,39 @@ sox input.wav -r 44100 output.wav
 
 ---
 
-## 🎨 How Pattern Mapping Works
+## 🎨 How Seed-Based Generation Works
 
-### Deterministic Seeding
-Each ASCII character maps to specific sample(s) based on its value:
-- **Lowercase (a-z):** Single drum hits
-- **Uppercase (A-Z):** Often layered sounds
-- **Numbers (0-9):** Specific patterns
-- **Symbols (!@#$):** Complex combinations
-- **Spaces:** Silence (rhythmic gaps)
+### Algorithmic Pattern Generation
+Your input string is hashed into a seed that deterministically generates a musical pattern:
 
-### Example
-```
-"Hello" maps to:
-H → samples based on ASCII(72)
-e → samples based on ASCII(101)
-l → samples based on ASCII(108)
-l → same as above (repeating)
-o → samples based on ASCII(111)
-```
+1. **String → Hash**: "breakcore" → uint32 seed
+2. **Seed → RNG**: Deterministic random number generator
+3. **Template Selection**: RNG selects from 7 pattern templates
+4. **Sample Placement**: Intelligently places samples by category:
+   - **Kicks** on strong beats (0, 8, 16, 24)
+   - **Snares** on backbeats and syncopated positions
+   - **Hihats** creating groove density
+   - **Percussion** fills on accents
+   - **Breaks** for amen-style drum programming
 
-Same string always produces the same beat! Share patterns: "Try typing 'DROP THE BASS'!"
+### Category-Based Sampling
+Samples are organized by function:
+- **kick** - Low frequency foundation
+- **snare** - Mid-range transients
+- **hihat** - High frequency groove
+- **openhat** - Accent and variation
+- **clap** - Layered with snares
+- **perc** - Fills and complexity
+- **tom** - Melodic percussion
+- **crash/ride** - Emphasis points
+
+### Deterministic = Shareable
+Same string always produces the same beat! Share patterns:
+- `"breakcore"` → Always selects the same template & pattern
+- `"glitch city"` → Different template, different vibe
+- `"808 909"` → Yet another unique pattern
+
+Try: `"DROP THE BASS"`, `"amen break"`, `"jungle fever"`, `"glitch"` 🔥
 
 ---
 
@@ -231,6 +313,7 @@ done
 - Buffer size: 256 frames (~5.8ms latency)
 - Format: 32-bit float, stereo
 - Sample rate checking with warnings
+- Automatic tempo detection using aubio (beat tracking)
 
 ---
 
@@ -245,6 +328,7 @@ Open source project - feel free to use, modify, and share!
 Built with:
 - RtAudio for low-latency audio
 - libsndfile for WAV support
+- aubio for tempo detection
 - ncurses for terminal UI
 - nlohmann/json for configuration
 

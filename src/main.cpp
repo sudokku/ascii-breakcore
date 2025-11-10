@@ -10,9 +10,9 @@
 #include <nlohmann/json.hpp>
 
 #include "audio/AudioEngine.hpp"
-#include "core/AsciiMapper.hpp"
+#include "audio/TempoDetector.hpp"
 #include "core/Sequencer.hpp"
-#include "core/PatternSequencer.hpp"
+#include "core/TrackManager.hpp"
 #include "ui/TerminalUI.hpp"
 
 // Global flag for graceful shutdown
@@ -28,22 +28,24 @@ int main(int argc, char* argv[]) {
     // Setup signal handlers
     signal(SIGINT, signalHandler);
     signal(SIGTERM, signalHandler);
-    
-    std::cout << "🎧 ASCII Breakcore Terminal - Pattern Mode" << std::endl;
-    std::cout << "Type a string (max 32 chars) to create a beat!" << std::endl;
-    
+
+    std::cout << "🎧 ASCII Breakcore Terminal - Multi-Track Mode" << std::endl;
+    std::cout << "Type a string to generate patterns across 4 tracks!" << std::endl;
+
     // Initialize components
     audio::AudioEngine audioEngine;
-    core::PatternSequencer patternSeq;
+    core::TrackManager trackManager;
     core::Sequencer sequencer;
     ui::TerminalUI terminal;
-    
-    // Initialize audio engine
-    if (!audioEngine.initialize(44100, 256)) {
+
+    // Initialize audio engine with large buffer for macOS/Bluetooth stability
+    // 1024 frames = ~23ms latency, needed for AirPods and other Bluetooth devices
+    if (!audioEngine.initialize(44100, 1024))
+    {
         std::cerr << "Failed to initialize audio engine" << std::endl;
         return 1;
     }
-    
+
     // Load config
     std::string configPath = argc > 1 ? argv[1] : "config/config.json";
     std::ifstream configFile(configPath);
@@ -54,64 +56,112 @@ int main(int argc, char* argv[]) {
     
     nlohmann::json config;
     configFile >> config;
-    
-    // Load all samples
-    std::vector<int> sampleIds;  // Audio engine IDs for our samples
-    int loadedCount = 0;
-    
-    for (const auto& mapping : config["mappings"]) {
-        std::string samplePath = mapping["sample"];
-        int audioId = audioEngine.loadSample(samplePath);
-        
-        if (audioId >= 0) {
-            sampleIds.push_back(audioId);
-            loadedCount++;
-        } else {
-            std::cerr << "Warning: Failed to load sample: " << samplePath << std::endl;
+
+    // Load tracks from config
+    if (config.contains("tracks"))
+    {
+        const auto &tracks = config["tracks"];
+
+        // Initialize each track
+        for (const auto &trackId : {"hats", "kicks", "drums", "percs"})
+        {
+            if (tracks.contains(trackId))
+            {
+                const auto &trackConfig = tracks[trackId];
+                std::string name = trackConfig.value("name", trackId);
+                std::string desc = trackConfig.value("description", "");
+
+                trackManager.addTrack(trackId, name, desc);
+
+                // Load samples for this track
+                if (trackConfig.contains("samples"))
+                {
+                    for (const auto &sampleConfig : trackConfig["samples"])
+                    {
+                        std::string samplePath = sampleConfig["sample"];
+                        int audioId = audioEngine.loadSample(samplePath);
+
+                        if (audioId >= 0)
+                        {
+                            trackManager.addSampleToTrack(trackId, audioId);
+                        }
+                        else
+                        {
+                            std::cerr << "Warning: Failed to load sample: " << samplePath << std::endl;
+                        }
+                    }
+                }
+
+                const auto *track = trackManager.getTrack(trackId);
+                if (track)
+                {
+                    std::cout << "Track '" << name << "': " << track->sampleIds.size() << " samples loaded" << std::endl;
+                }
+            }
         }
     }
-    
-    std::cout << "Loaded " << loadedCount << " samples" << std::endl;
-    
-    if (loadedCount == 0) {
-        std::cerr << "\nError: No samples were loaded successfully!" << std::endl;
-        return 1;
-    }
-    
-    patternSeq.setSampleCount(loadedCount);
-    
-    // Load all background loops
+
+    // Load all background loops (RE-ENABLED with improved loop handling)
     std::vector<int> loopIds;
     std::vector<std::string> loopNames;
+    std::vector<float> loopBPMs; // Detected BPMs for each loop
     int currentLoopIndex = 0;
-    
+
     if (config.contains("background_loops") && config["background_loops"].is_array()) {
         for (const auto& loopConfig : config["background_loops"]) {
             std::string loopPath = loopConfig["file"];
             std::string loopName = loopConfig.value("name", "Loop " + std::to_string(loopIds.size() + 1));
-            
+
             int loopId = audioEngine.loadSample(loopPath);
             if (loopId >= 0) {
+                // Detect BPM
+                std::cout << "Detecting tempo for: " << loopName << "..." << std::endl;
+                float detectedBPM = TempoDetector::detectTempo(loopPath);
+
                 loopIds.push_back(loopId);
                 loopNames.push_back(loopName);
-                std::cout << "Loaded loop " << loopIds.size() << ": " << loopName 
-                          << " (" << loopPath << ")" << std::endl;
+                loopBPMs.push_back(detectedBPM);
+
+                std::cout << "Loaded loop " << loopIds.size() << ": " << loopName;
+                if (detectedBPM > 0)
+                {
+                    std::cout << " [BPM: " << detectedBPM << "]";
+                }
+                else
+                {
+                    std::cout << " [BPM: unknown]";
+                }
+                std::cout << " (" << loopPath << ")" << std::endl;
             } else {
                 std::cout << "Warning: Failed to load loop: " << loopPath << std::endl;
             }
         }
-        
-        // Start with first loop if available
+
+        // Start with first loop and sync BPM
         if (!loopIds.empty()) {
             audioEngine.setBackgroundLoop(loopIds[0], true);
+
+            // Sync BPM to melody if detected
+            if (loopBPMs[0] > 0)
+            {
+                sequencer.setBPM(loopBPMs[0]);
+                std::cout << "✓ Synced to melody BPM: " << loopBPMs[0] << std::endl;
+            }
+            else
+            {
+                sequencer.setBPM(config.value("default_bpm", 140.0));
+            }
+
             std::cout << "Started with: " << loopNames[0] << std::endl;
         } else {
             std::cout << "No loops loaded successfully" << std::endl;
+            sequencer.setBPM(config.value("default_bpm", 140.0));
         }
     } else {
         std::cout << "No background loops configured" << std::endl;
+        sequencer.setBPM(config.value("default_bpm", 140.0));
     }
-    
+
     // Start audio engine
     if (!audioEngine.start()) {
         std::cerr << "Failed to start audio engine" << std::endl;
@@ -124,108 +174,217 @@ int main(int argc, char* argv[]) {
         audioEngine.stop();
         return 1;
     }
-    
+
     // Start sequencer
-    sequencer.setBPM(config.value("default_bpm", 140.0));
     sequencer.start();
     
     // Main application state
     std::string currentPattern;
     std::string inputBuffer;
-    std::string statusMessage = "Type a string and press ENTER to create a beat!";
+    std::string statusMessage = "Press Shift+E to edit seed. Use h/k/d/p to toggle tracks.";
     int currentStep = -1;
     int lastTriggeredStep = -1;
     auto lastUpdateTime = std::chrono::steady_clock::now();
-    bool inputMode = true;  // Start in input mode
-    
+    bool editMode = false; // When true, only typing/backspace/enter/esc work
+
     // Calculate timing for 16th note steps (4 steps per beat)
-    const double stepsPerBeat = 4.0;  // 16th notes
-    
+    const double stepsPerBeat = 4.0;
+
     while (g_running) {
         // Handle input
         int key = terminal.getKey();
         
         if (key != -1) {
-            if (key == 'Q') {
-                // Quit (Shift+Q only)
-                g_running = 0;
-                break;
-            } else if (key == 'R') {
-                // Reset sequencer (Shift+R only)
-                sequencer.reset();
-                sequencer.start();
-                inputBuffer.clear();
-                currentPattern.clear();
-                patternSeq.setPattern("");
-                statusMessage = "Reset! Type a new pattern.";
-                inputMode = true;
-                currentStep = -1;
-                lastTriggeredStep = -1;
-            } else if (key == '+' || key == '=') {
-                // Increase BPM
-                sequencer.setBPM(sequencer.getBPM() + 5.0);
-                statusMessage = "BPM increased";
-            } else if (key == '-' || key == '_') {
-                // Decrease BPM
-                sequencer.setBPM(sequencer.getBPM() - 5.0);
-                statusMessage = "BPM decreased";
-            } else if (key >= '1' && key <= '9') {
-                // Switch loop (number keys 1-9)
-                int loopNum = key - '1';  // 0-based index
-                if (loopNum < static_cast<int>(loopIds.size())) {
-                    currentLoopIndex = loopNum;
-                    audioEngine.stopBackgroundLoop();
-                    audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
-                    statusMessage = "Switched to: " + loopNames[currentLoopIndex];
-                } else {
-                    statusMessage = "Loop " + std::to_string(loopNum + 1) + " not available";
-                }
-            } else if (key == '\n' || key == '\r') {
-                // Enter key - set pattern
-                if (!inputBuffer.empty()) {
-                    patternSeq.setPattern(inputBuffer);
-                    currentPattern = patternSeq.getPattern();  // Get the PADDED version
+            // Handle edit mode keys first
+            if (editMode)
+            {
+                // ESC key - exit edit mode
+                if (key == 27)
+                { // ESC
+                    editMode = false;
                     inputBuffer.clear();
-                    inputMode = false;
-                    statusMessage = "Pattern set! Playing...";
+                    statusMessage = "Edit cancelled. Ready for controls.";
+                }
+                // ENTER - submit pattern
+                else if (key == '\n' || key == '\r')
+                {
+                    if (!inputBuffer.empty())
+                    {
+                        trackManager.generatePatterns(inputBuffer, 32);
+                        currentPattern = inputBuffer;
+
+                        // Pad display string
+                        while (currentPattern.length() < 32)
+                        {
+                            currentPattern += ' ';
+                        }
+
+                        // Reset sequencer and melody for sync
+                        sequencer.reset();
+                        if (!loopIds.empty())
+                        {
+                            audioEngine.stopBackgroundLoop();
+                            audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
+                        }
+                        sequencer.start();
+
+                        inputBuffer.clear();
+                        editMode = false;
+                        statusMessage = "Patterns generated! Playing...";
+                        lastTriggeredStep = -1;
+                    }
+                    else
+                    {
+                        editMode = false;
+                        statusMessage = "Edit cancelled (empty).";
+                    }
+                }
+                // BACKSPACE - delete character
+                else if (key == 127 || key == KEY_BACKSPACE || key == 8)
+                {
+                    if (!inputBuffer.empty())
+                    {
+                        inputBuffer.pop_back();
+                    }
+                }
+                // Printable ASCII - add to buffer
+                else if (key >= 32 && key <= 126)
+                {
+                    if (inputBuffer.length() < 32)
+                    {
+                        inputBuffer += static_cast<char>(key);
+                    }
+                    else
+                    {
+                        statusMessage = "Max pattern length reached (32 chars)";
+                    }
+                }
+            }
+            // Control mode keys
+            else
+            {
+                if (key == 'E')
+                {
+                    // Shift+E - Enter edit mode
+                    editMode = true;
+                    inputBuffer.clear();
+                    statusMessage = "EDIT MODE - Type seed, ESC to cancel, ENTER to generate";
+                }
+                else if (key == 'Q')
+                {
+                    // Quit (Shift+Q only)
+                    g_running = 0;
+                    break;
+                }
+                else if (key == 'R')
+                {
+                    // Reset sequencer and all tracks (Shift+R only)
                     sequencer.reset();
                     sequencer.start();
+
+                    // Stop and restart melody
+                    if (!loopIds.empty())
+                    {
+                        audioEngine.stopBackgroundLoop();
+                        audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
+                    }
+
+                    inputBuffer.clear();
+                    currentPattern.clear();
+                    statusMessage = "Reset! All tracks and melody synced.";
+                    editMode = false;
+                    currentStep = -1;
+                    lastTriggeredStep = -1;
                 }
-            } else if (key == 127 || key == KEY_BACKSPACE || key == 8) {
-                // Backspace
-                if (!inputBuffer.empty()) {
-                    inputBuffer.pop_back();
+                else if (key == 'h' || key == 'H')
+                {
+                    // Toggle HATS track
+                    trackManager.toggleTrack("hats");
+                    statusMessage = "Toggled Hats track";
                 }
-            } else if (key >= 32 && key <= 126) {
-                // Printable ASCII character
-                if (inputBuffer.length() < 32) {
-                    inputBuffer += static_cast<char>(key);
-                } else {
-                    statusMessage = "Max pattern length reached (32 chars)";
+                else if (key == 'k' || key == 'K')
+                {
+                    // Toggle KICKS track
+                    trackManager.toggleTrack("kicks");
+                    statusMessage = "Toggled Kicks track";
+                }
+                else if (key == 'd' || key == 'D')
+                {
+                    // Toggle DRUMS track
+                    trackManager.toggleTrack("drums");
+                    statusMessage = "Toggled Drums track";
+                }
+                else if (key == 'p' || key == 'P')
+                {
+                    // Toggle PERCS track
+                    trackManager.toggleTrack("percs");
+                    statusMessage = "Toggled Percussion track";
+                }
+                else if (key == '+' || key == '=')
+                {
+                    // Increase BPM
+                    sequencer.setBPM(sequencer.getBPM() + 5.0);
+                    statusMessage = "BPM increased";
+                }
+                else if (key == '-' || key == '_')
+                {
+                    // Decrease BPM
+                    sequencer.setBPM(sequencer.getBPM() - 5.0);
+                    statusMessage = "BPM decreased";
+                }
+                else if (key >= '1' && key <= '9')
+                {
+                    // Switch loop (number keys 1-9)
+                    int loopNum = key - '1'; // 0-based index
+                    if (loopNum < static_cast<int>(loopIds.size()))
+                    {
+                        currentLoopIndex = loopNum;
+
+                        // Stop current loop, reset sequencer, start new loop
+                        audioEngine.stopBackgroundLoop();
+                        sequencer.reset();
+                        audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
+                        sequencer.start();
+
+                        // Sync BPM to new melody
+                        if (loopBPMs[currentLoopIndex] > 0)
+                        {
+                            sequencer.setBPM(loopBPMs[currentLoopIndex]);
+                        }
+
+                        lastTriggeredStep = -1;
+                        statusMessage = "Switched to: " + loopNames[currentLoopIndex] + " (synced)";
+                    }
+                    else
+                    {
+                        statusMessage = "Loop " + std::to_string(loopNum + 1) + " not available";
+                    }
                 }
             }
         }
         
         // Calculate current step in pattern
-        if (patternSeq.hasPattern()) {
+        bool hasPattern = !trackManager.getCurrentSeed().empty();
+        if (hasPattern)
+        {
             double currentBeat = sequencer.getCurrentBeat();
-            int stepCount = patternSeq.getStepCount();
-            
+            int stepCount = trackManager.getStepCount();
+
             // Calculate step based on 16th notes
             currentStep = static_cast<int>(currentBeat * stepsPerBeat) % stepCount;
-            
+
             // Trigger samples when we advance to a new step
-            if (currentStep != lastTriggeredStep) {
-                auto samples = patternSeq.getSamplesForStep(currentStep);
-                for (int sampleIdx : samples) {
-                    if (sampleIdx >= 0 && sampleIdx < static_cast<int>(sampleIds.size())) {
-                        audioEngine.playSample(sampleIds[sampleIdx]);
-                    }
+            if (currentStep != lastTriggeredStep)
+            {
+                auto samples = trackManager.getSamplesForStep(currentStep);
+                for (int sampleId : samples)
+                {
+                    audioEngine.playSample(sampleId);
                 }
                 lastTriggeredStep = currentStep;
             }
         }
-        
+
         // Update display (throttle to ~30 FPS)
         auto now = std::chrono::steady_clock::now();
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -236,7 +395,7 @@ int main(int argc, char* argv[]) {
             terminal.clear();
             
             // Draw UI
-            terminal.drawHeader("🎧 ASCII BREAKCORE - PATTERN MODE 🎧");
+            terminal.drawHeader("🎧 ASCII BREAKCORE - MULTI-TRACK MODE 🎧");
             terminal.drawBPM(sequencer.getBPM());
             terminal.drawCurrentBeat(sequencer.getCurrentBeat());
             
@@ -248,94 +407,176 @@ int main(int argc, char* argv[]) {
                 attron(COLOR_PAIR(3) | A_BOLD);
                 mvprintw(2, 46, "%s", loopNames[currentLoopIndex].c_str());
                 attroff(COLOR_PAIR(3) | A_BOLD);
+
+                // Display detected BPM if available
+                if (loopBPMs[currentLoopIndex] > 0)
+                {
+                    attron(COLOR_PAIR(2));
+                    mvprintw(3, 40, "Melody BPM: ");
+                    attroff(COLOR_PAIR(2));
+                    attron(COLOR_PAIR(3) | A_BOLD);
+                    mvprintw(3, 52, "%.1f", loopBPMs[currentLoopIndex]);
+                    attroff(COLOR_PAIR(3) | A_BOLD);
+                }
             }
-            
-            // Draw pattern display
+
+            // Draw edit mode indicator and input
             int patternRow = 4;
-            if (inputMode || !inputBuffer.empty()) {
+            if (editMode)
+            {
+                // Show EDIT MODE indicator
+                attron(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                mvprintw(patternRow, 0, " EDIT MODE ");
+                attroff(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                mvprintw(patternRow, 11, " ESC to cancel | ENTER to generate");
+                patternRow++;
+
                 attron(COLOR_PAIR(2) | A_BOLD);
-                mvprintw(patternRow, 2, "Enter Pattern:");
-                attroff(COLOR_PAIR(2));
-                
-                // Clear the line and draw input buffer
-                move(patternRow, 18);
+                mvprintw(patternRow, 0, "Seed: ");
+                attroff(COLOR_PAIR(2) | A_BOLD);
+
                 clrtoeol();
-                attron(COLOR_PAIR(1));
-                mvprintw(patternRow, 18, "[");
-                mvprintw(patternRow, 19, "%s", inputBuffer.c_str());
-                mvprintw(patternRow, 19 + inputBuffer.length(), "_]");
-                attroff(COLOR_PAIR(1));
-            } else if (patternSeq.hasPattern()) {
-                attron(COLOR_PAIR(2));
-                mvprintw(patternRow, 2, "Current Pattern:");
-                attroff(COLOR_PAIR(2));
-                
-                // Clear the entire line before drawing pattern
-                move(patternRow, 20);
+                mvprintw(patternRow, 6, "[");
+                mvprintw(patternRow, 7, "%s", inputBuffer.c_str());
+                mvprintw(patternRow, 7 + inputBuffer.length(), "_]");
+
+                patternRow++;
+            }
+            else if (!inputBuffer.empty())
+            {
+                // Shouldn't happen, but handle it
+                attron(COLOR_PAIR(2) | A_BOLD);
+                mvprintw(patternRow, 0, "Seed: ");
+                attroff(COLOR_PAIR(2) | A_BOLD);
+
                 clrtoeol();
-                
-                // Draw pattern with current step highlighted (show only first 32 chars)
-                int xPos = 20;
-                int displayLength = std::min(32, static_cast<int>(currentPattern.length()));
-                for (int i = 0; i < displayLength; ++i) {
-                    char displayChar = currentPattern[i];
-                    // Show dot for spaces to make them visible
-                    if (displayChar == ' ') {
-                        displayChar = '.';
+                mvprintw(patternRow, 6, "[");
+                mvprintw(patternRow, 7, "%s", inputBuffer.c_str());
+                mvprintw(patternRow, 7 + inputBuffer.length(), "_]");
+
+                patternRow++;
+            }
+
+            if (hasPattern && !currentPattern.empty())
+            {
+                attron(COLOR_PAIR(2) | A_BOLD);
+                mvprintw(patternRow, 0, "Seed: ");
+                attroff(COLOR_PAIR(2) | A_BOLD);
+                clrtoeol();
+                mvprintw(patternRow, 6, "\"%s\"", trackManager.getCurrentSeed().c_str());
+                patternRow++;
+
+                // Draw pattern steps with current position highlighted
+                mvprintw(patternRow, 0, "Step: ");
+                clrtoeol();
+                for (size_t i = 0; i < std::min(static_cast<size_t>(32), currentPattern.length()); i++)
+                {
+                    char displayChar = (currentPattern[i] == ' ') ? '.' : currentPattern[i];
+
+                    if (static_cast<int>(i) == currentStep)
+                    {
+                        attron(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                        mvprintw(patternRow, 6 + i, "%c", displayChar);
+                        attroff(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
                     }
-                    
-                    if (i == currentStep) {
-                        attron(COLOR_PAIR(3) | A_BOLD);
-                        mvaddch(patternRow, xPos + i, displayChar);
-                        attroff(COLOR_PAIR(3) | A_BOLD);
-                    } else {
-                        attron(COLOR_PAIR(1));
-                        mvaddch(patternRow, xPos + i, displayChar);
-                        attroff(COLOR_PAIR(1));
+                    else
+                    {
+                        mvprintw(patternRow, 6 + i, "%c", displayChar);
                     }
                 }
-                
-                // Clear and show step number
-                move(patternRow + 1, 2);
-                clrtoeol();
-                mvprintw(patternRow + 1, 2, "Step: %d/%d", currentStep + 1, patternSeq.getStepCount());
+
+                mvprintw(patternRow + 1, 0, "      ");
+                mvprintw(patternRow + 1, 6 + currentStep, "^");
+                mvprintw(patternRow + 1, 6 + currentStep + 2, "[%d/32]", currentStep + 1);
+
+                patternRow += 2;
             }
-            
-            // Draw audio level bars
-            float leftLevel = audioEngine.getPeakLevel(0);
-            float rightLevel = audioEngine.getPeakLevel(1);
-            terminal.drawAudioBar("L", leftLevel, 8);
-            terminal.drawAudioBar("R", rightLevel, 9);
-            
-            // Draw master volume bar
-            terminal.drawAudioBar("Master", audioEngine.getMasterVolume(), 11);
-            
-            // Draw help
-            int helpRow = terminal.getHeight() - 6;
+
+            patternRow++;
+
+            // Draw track status
+            attron(COLOR_PAIR(2) | A_BOLD);
+            mvprintw(patternRow++, 0, "TRACKS:");
+            attroff(COLOR_PAIR(2) | A_BOLD);
+
+            std::vector<std::pair<std::string, std::string>> trackInfo = {
+                {"hats", "[h]"},
+                {"kicks", "[k]"},
+                {"drums", "[d]"},
+                {"percs", "[p]"}};
+
+            for (const auto &info : trackInfo)
+            {
+                bool enabled = trackManager.isTrackEnabled(info.first);
+                std::string name = trackManager.getTrackName(info.first);
+
+                if (enabled)
+                {
+                    attron(COLOR_PAIR(3) | A_BOLD);
+                    mvprintw(patternRow, 2, "✓ ");
+                }
+                else
+                {
+                    attron(COLOR_PAIR(1));
+                    mvprintw(patternRow, 2, "✗ ");
+                }
+
+                mvprintw(patternRow, 4, "%s %s", name.c_str(), info.second.c_str());
+
+                if (enabled)
+                {
+                    attroff(COLOR_PAIR(3) | A_BOLD);
+                }
+                else
+                {
+                    attroff(COLOR_PAIR(1));
+                }
+
+                patternRow++;
+            }
+
+            patternRow++;
+
+            // Controls
             attron(COLOR_PAIR(2));
-            mvprintw(helpRow, 2, "How it works:");
+            mvprintw(patternRow++, 0, "CONTROLS:");
             attroff(COLOR_PAIR(2));
-            mvprintw(helpRow + 1, 2, "1. Type a string (like 'Hello Breakcore')");
-            mvprintw(helpRow + 2, 2, "2. Press ENTER to play it as a beat");
-            mvprintw(helpRow + 3, 2, "'+/-' = BPM  |  1-3 = Switch Loop  |  Shift+R = Reset  |  Shift+Q = Quit");
-            
-            // Draw status
-            terminal.drawStatus(statusMessage);
-            
+
+            if (editMode)
+            {
+                attron(COLOR_PAIR(1));
+                mvprintw(patternRow++, 2, "Type seed | ESC - Cancel | ENTER - Generate");
+                mvprintw(patternRow++, 2, "(Other controls disabled in edit mode)");
+                attroff(COLOR_PAIR(1));
+            }
+            else
+            {
+                mvprintw(patternRow++, 2, "Shift+E - Edit seed | h/k/d/p - Toggle tracks | 1-7 - Switch melody");
+                mvprintw(patternRow++, 2, "+/- - BPM | Shift+R - Reset | Shift+Q - Quit");
+            }
+
+            patternRow++;
+
+            // Status
+            attron(COLOR_PAIR(2) | A_BOLD);
+            mvprintw(patternRow++, 0, "Status: ");
+            attroff(COLOR_PAIR(2) | A_BOLD);
+            attron(COLOR_PAIR(3));
+            mvprintw(patternRow - 1, 8, "%s", statusMessage.c_str());
+            attroff(COLOR_PAIR(3));
+
             terminal.refresh();
             lastUpdateTime = now;
         }
-        
-        // Small sleep to prevent CPU spinning
+
+        // Small sleep to prevent busy waiting
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     
     // Cleanup
     std::cout << "\nShutting down..." << std::endl;
-    terminal.cleanup();
     audioEngine.stop();
-    sequencer.stop();
-    
-    std::cout << "Goodbye! 👋" << std::endl;
+    terminal.cleanup();
+
     return 0;
 }

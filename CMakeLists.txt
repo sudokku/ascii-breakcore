@@ -8,11 +8,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Find required packages
 find_package(PkgConfig REQUIRED)
 
-# RtAudio
-pkg_check_modules(RTAUDIO REQUIRED rtaudio)
+# miniaudio is header-only (included in src/audio/)
 
 # libsndfile
 pkg_check_modules(SNDFILE REQUIRED sndfile)
+
+# aubio
+pkg_check_modules(AUBIO REQUIRED aubio)
 
 # ncurses
 find_package(Curses REQUIRED)
@@ -25,10 +27,11 @@ set(SOURCES
     src/main.cpp
     src/audio/AudioEngine.cpp
     src/audio/Sample.cpp
+    src/audio/TempoDetector.cpp
     src/ui/TerminalUI.cpp
     src/core/Sequencer.cpp
     src/core/AsciiMapper.cpp
-    src/core/PatternSequencer.cpp
+    src/core/TrackManager.cpp
 )
 
 # Create executable
@@ -37,30 +40,38 @@ add_executable(${PROJECT_NAME} ${SOURCES})
 # Include directories
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src
-    ${RTAUDIO_INCLUDE_DIRS}
     ${SNDFILE_INCLUDE_DIRS}
+    ${AUBIO_INCLUDE_DIRS}
     ${CURSES_INCLUDE_DIRS}
 )
 
 # Link libraries
 target_link_libraries(${PROJECT_NAME} PRIVATE
-    ${RTAUDIO_LIBRARIES}
     ${SNDFILE_LIBRARIES}
+    ${AUBIO_LIBRARIES}
     ${CURSES_LIBRARIES}
     nlohmann_json::nlohmann_json
 )
 
+# macOS-specific frameworks for miniaudio
+if(APPLE)
+    target_link_libraries(${PROJECT_NAME} PRIVATE
+        "-framework CoreFoundation"
+        "-framework CoreAudio"
+        "-framework AudioToolbox"
+    )
+endif()
+
 # Compiler flags
 target_compile_options(${PROJECT_NAME} PRIVATE
     -Wall -Wextra -Wpedantic
-    ${RTAUDIO_CFLAGS_OTHER}
     ${SNDFILE_CFLAGS_OTHER}
 )
 
 # Link directories
 target_link_directories(${PROJECT_NAME} PRIVATE
-    ${RTAUDIO_LIBRARY_DIRS}
     ${SNDFILE_LIBRARY_DIRS}
+    ${AUBIO_LIBRARY_DIRS}
 )
 
 # Copy assets and config to build directory

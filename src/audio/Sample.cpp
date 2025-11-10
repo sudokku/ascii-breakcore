@@ -10,6 +10,7 @@ Sample::Sample()
     , channels_(2)
     , loaded_(false)
     , playing_(false)
+    , looping_(false)
     , playbackPos_(0)
     , volume_(1.0f)
 {
@@ -73,11 +74,17 @@ void Sample::stop() {
 }
 
 float Sample::getNextSample(int channel) {
-    if (!playing_ || !loaded_ || channel >= channels_) {
+    if (!playing_ || !loaded_ || channel >= channels_ || frameCount_ == 0) {
         return 0.0f;
     }
     
-    if (playbackPos_ >= frameCount_) {
+    // Handle looping with modulo for seamless wraparound
+    if (looping_ && playbackPos_ >= frameCount_) {
+        playbackPos_ = 0;
+    }
+    
+    // If not looping and we're at the end, stop
+    if (!looping_ && playbackPos_ >= frameCount_) {
         playing_ = false;
         return 0.0f;
     }
@@ -88,6 +95,17 @@ float Sample::getNextSample(int channel) {
     // Only advance position on the last channel to keep sync
     if (channel == channels_ - 1) {
         playbackPos_++;
+        
+        // If looping, wrap around; if not, check for end
+        if (looping_) {
+            if (playbackPos_ >= frameCount_) {
+                playbackPos_ = 0;  // Seamless wraparound
+            }
+        } else {
+            if (playbackPos_ >= frameCount_) {
+                playing_ = false;
+            }
+        }
     }
     
     return sample;

@@ -1,22 +1,21 @@
+#define MINIAUDIO_IMPLEMENTATION
 #include "audio/AudioEngine.hpp"
 #include <iostream>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace audio {
 
-AudioEngine::AudioEngine()
-    : sampleRate_(44100)
-    , bufferFrames_(256)
-    , running_(false)
-    , backgroundLoopId_(-1)
-    , loopBackground_(false)
-    , backgroundLoopPosition_(0)
-    , masterVolume_(0.7f)
-{
-    peakLevels_[0] = 0.0f;
-    peakLevels_[1] = 0.0f;
-}
+    AudioEngine::AudioEngine()
+        : sampleRate_(44100), bufferFrames_(1024), running_(false), backgroundLoopId_(-1), loopBackground_(false), backgroundLoopPosition_(0), masterVolume_(0.7f)
+    {
+        peakLevels_[0] = 0.0f;
+        peakLevels_[1] = 0.0f;
+
+        // Initialize device to zero
+        memset(&device_, 0, sizeof(device_));
+    }
 
 AudioEngine::~AudioEngine() {
     stop();
@@ -25,16 +24,19 @@ AudioEngine::~AudioEngine() {
 bool AudioEngine::initialize(unsigned int sampleRate, unsigned int bufferFrames) {
     sampleRate_ = sampleRate;
     bufferFrames_ = bufferFrames;
-    
-    if (audio_.getDeviceCount() < 1) {
-        std::cerr << "No audio devices found!" << std::endl;
-        return false;
-    }
-    
-    // Get default output device
-    RtAudio::DeviceInfo info = audio_.getDeviceInfo(audio_.getDefaultOutputDevice());
-    std::cout << "Using audio device: " << info.name << std::endl;
-    
+
+    std::cout << "Initializing audio: " << sampleRate << " Hz, buffer size: " << bufferFrames << " frames" << std::endl;
+
+    // Configure miniaudio device
+    deviceConfig_ = ma_device_config_init(ma_device_type_playback);
+    deviceConfig_.playback.format = ma_format_f32;
+    deviceConfig_.playback.channels = 2;
+    deviceConfig_.sampleRate = sampleRate_;
+    deviceConfig_.dataCallback = audioCallback;
+    deviceConfig_.pUserData = this;
+    deviceConfig_.periodSizeInFrames = bufferFrames_;
+
+    std::cout << "✓ Audio configured: " << sampleRate_ << " Hz, " << bufferFrames_ << " frames" << std::endl;
     return true;
 }
 
@@ -42,29 +44,24 @@ bool AudioEngine::start() {
     if (running_) {
         return true;
     }
-    
-    RtAudio::StreamParameters parameters;
-    parameters.deviceId = audio_.getDefaultOutputDevice();
-    parameters.nChannels = 2;  // Stereo
-    parameters.firstChannel = 0;
-    
-    RtAudioErrorType result = audio_.openStream(&parameters, nullptr, RTAUDIO_FLOAT32,
-                                                sampleRate_, &bufferFrames_,
-                                                &AudioEngine::audioCallback, this);
-    
-    if (result != RTAUDIO_NO_ERROR) {
-        std::cerr << "RtAudio error opening stream" << std::endl;
+
+    // Initialize the device
+    if (ma_device_init(NULL, &deviceConfig_, &device_) != MA_SUCCESS)
+    {
+        std::cerr << "Failed to initialize miniaudio device" << std::endl;
         return false;
     }
-    
-    result = audio_.startStream();
-    if (result != RTAUDIO_NO_ERROR) {
-        std::cerr << "RtAudio error starting stream" << std::endl;
+
+    // Start playback
+    if (ma_device_start(&device_) != MA_SUCCESS)
+    {
+        std::cerr << "Failed to start miniaudio device" << std::endl;
+        ma_device_uninit(&device_);
         return false;
     }
-    
+
     running_ = true;
-    std::cout << "Audio engine started (sample rate: " << sampleRate_ 
+    std::cout << "Audio engine started (miniaudio: " << sampleRate_
               << " Hz, buffer: " << bufferFrames_ << " frames)" << std::endl;
     return true;
 }
@@ -73,13 +70,8 @@ void AudioEngine::stop() {
     if (!running_) {
         return;
     }
-    
-    if (audio_.isStreamRunning()) {
-        audio_.stopStream();
-    }
-    if (audio_.isStreamOpen()) {
-        audio_.closeStream();
-    }
+
+    ma_device_uninit(&device_);
     running_ = false;
     std::cout << "Audio engine stopped" << std::endl;
 }
@@ -111,20 +103,18 @@ void AudioEngine::stopSample(int sampleId) {
 }
 
 void AudioEngine::setBackgroundLoop(int sampleId, bool loop) {
-    backgroundLoopId_ = sampleId;
-    loopBackground_ = loop;
-    backgroundLoopPosition_ = 0;
-    
-    if (sampleId >= 0 && sampleId < static_cast<int>(samples_.size())) {
-        samples_[sampleId]->trigger();
+    if (sampleId >= 0 && sampleId < static_cast<int>(samples_.size()))
+    {
+        backgroundLoopId_ = sampleId;
+        loopBackground_ = loop;
+        backgroundLoopPosition_ = 0; // Start from beginning, that's it
     }
 }
 
 void AudioEngine::stopBackgroundLoop() {
-    if (backgroundLoopId_ >= 0 && backgroundLoopId_ < static_cast<int>(samples_.size())) {
-        samples_[backgroundLoopId_]->stop();
-    }
+    loopBackground_ = false;
     backgroundLoopId_ = -1;
+    backgroundLoopPosition_ = 0;
 }
 
 void AudioEngine::setMasterVolume(float volume) {
@@ -133,45 +123,37 @@ void AudioEngine::setMasterVolume(float volume) {
 
 float AudioEngine::getPeakLevel(int channel) const {
     if (channel < 0 || channel > 1) return 0.0f;
-    float level = peakLevels_[channel];
-    peakLevels_[channel] = 0.0f;  // Reset after reading
-    return level;
+
+    float peak = peakLevels_[channel].load();
+    peakLevels_[channel] = peak * 0.95f; // Decay
+    return peak;
 }
 
 // Static callback - delegates to instance method
-int AudioEngine::audioCallback(void* outputBuffer, void* /*inputBuffer*/,
-                               unsigned int nBufferFrames, double /*streamTime*/,
-                               RtAudioStreamStatus status, void* userData) {
-    if (status) {
-        std::cerr << "Audio stream underflow or overflow detected!" << std::endl;
-    }
-    
-    auto* engine = static_cast<AudioEngine*>(userData);
-    auto* buffer = static_cast<float*>(outputBuffer);
-    
-    engine->mixAudio(buffer, nBufferFrames);
-    
-    return 0;
+void AudioEngine::audioCallback(ma_device *pDevice, void *pOutput, const void *pInput, ma_uint32 frameCount)
+{
+    auto *engine = static_cast<AudioEngine *>(pDevice->pUserData);
+    auto *output = static_cast<float *>(pOutput);
+
+    engine->mixAudio(output, frameCount);
+
+    (void)pInput; // Unused
 }
 
 void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
     // Clear output buffer
-    std::fill_n(outputBuffer, nFrames * 2, 0.0f);
-    
-    float peakL = 0.0f;
-    float peakR = 0.0f;
-    
-    // Mix all playing samples
+    std::memset(outputBuffer, 0, nFrames * 2 * sizeof(float));
+
+    // Mix all currently playing samples (drums, one-shots)
     for (auto& sample : samples_) {
         if (!sample->isPlaying()) continue;
         
         // Check sample rate compatibility
-        if (sample->getSampleRate() != static_cast<int>(sampleRate_)) {
-            // Skip samples with mismatched sample rates for now
-            // TODO: Implement resampling
+        if (sample->getSampleRate() != static_cast<int>(sampleRate_))
+        {
             continue;
         }
-        
+
         for (unsigned int frame = 0; frame < nFrames; ++frame) {
             float left = sample->getNextSample(0);
             float right = sample->getNextSample(sample->getChannels() > 1 ? 1 : 0);
@@ -180,35 +162,57 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
             outputBuffer[frame * 2 + 1] += right;
         }
     }
-    
-    // Handle background loop
+
+    // Handle background loop (melodies) - DEAD SIMPLE
     if (loopBackground_ && backgroundLoopId_ >= 0 && 
         backgroundLoopId_ < static_cast<int>(samples_.size())) {
         auto& loopSample = samples_[backgroundLoopId_];
-        
-        // Check sample rate compatibility
-        if (loopSample->getSampleRate() == static_cast<int>(sampleRate_)) {
-            for (unsigned int frame = 0; frame < nFrames; ++frame) {
-                if (!loopSample->isPlaying()) {
-                    loopSample->trigger();  // Restart loop
-                }
-                
-                float left = loopSample->getNextSample(0);
-                float right = loopSample->getNextSample(loopSample->getChannels() > 1 ? 1 : 0);
-                
-                outputBuffer[frame * 2 + 0] += left * 0.3f;  // Lower volume for background
-                outputBuffer[frame * 2 + 1] += right * 0.3f;
+
+        if (loopSample->getSampleRate() != static_cast<int>(sampleRate_))
+        {
+            // Skip if sample rate doesn't match
+            return;
+        }
+
+        const auto &data = loopSample->getData();
+        size_t totalFrames = loopSample->getFrameCount();
+        int channels = loopSample->getChannels();
+
+        if (totalFrames == 0 || channels == 0)
+            return;
+
+        // Just copy frames directly from the buffer, wrapping around
+        for (unsigned int frame = 0; frame < nFrames; ++frame)
+        {
+            // Wrap position
+            if (backgroundLoopPosition_ >= totalFrames)
+            {
+                backgroundLoopPosition_ = 0;
             }
+
+            // Read directly from data buffer
+            size_t index = backgroundLoopPosition_ * channels;
+            float left = data[index];
+            float right = (channels > 1) ? data[index + 1] : data[index];
+
+            // Add to output (NO volume change, NO effects)
+            outputBuffer[frame * 2 + 0] += left * 0.4f;
+            outputBuffer[frame * 2 + 1] += right * 0.4f;
+
+            backgroundLoopPosition_++;
         }
     }
     
     // Apply master volume and detect peaks
     float masterVol = masterVolume_.load();
+    float peakL = 0.0f;
+    float peakR = 0.0f;
+
     for (unsigned int frame = 0; frame < nFrames; ++frame) {
         outputBuffer[frame * 2 + 0] *= masterVol;
         outputBuffer[frame * 2 + 1] *= masterVol;
-        
-        // Clamp to prevent clipping
+
+        // Simple clamp to prevent DAC clipping (minimal processing)
         outputBuffer[frame * 2 + 0] = std::clamp(outputBuffer[frame * 2 + 0], -1.0f, 1.0f);
         outputBuffer[frame * 2 + 1] = std::clamp(outputBuffer[frame * 2 + 1], -1.0f, 1.0f);
         
@@ -223,4 +227,3 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
 }
 
 } // namespace audio
-

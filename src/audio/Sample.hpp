@@ -33,6 +33,10 @@ public:
     size_t getPlaybackPosition() const { return playbackPos_; }
     void setPlaybackPosition(size_t pos) { playbackPos_ = pos; }
     
+    // Looping control
+    void setLooping(bool loop) { looping_ = loop; }
+    bool isLooping() const { return looping_; }
+    
     // Get next frame for mixing (returns amplitude, advances position)
     float getNextSample(int channel);
     
@@ -49,6 +53,7 @@ private:
     
     // Playback state
     bool playing_;
+    bool looping_;
     size_t playbackPos_;  // Current position in frames
     float volume_;
 };

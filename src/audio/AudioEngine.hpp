@@ -1,6 +1,6 @@
 #pragma once
 
-#include <RtAudio.h>
+#include "miniaudio.h"
 #include <memory>
 #include <vector>
 #include <atomic>
@@ -9,7 +9,7 @@
 namespace audio {
 
 /**
- * AudioEngine - manages real-time audio playback using RtAudio
+ * AudioEngine - manages real-time audio playback using miniaudio
  * Handles mixing of multiple samples and background loops
  */
 class AudioEngine {
@@ -42,15 +42,14 @@ public:
     float getPeakLevel(int channel) const;
 
 private:
-    // RtAudio callback
-    static int audioCallback(void* outputBuffer, void* inputBuffer,
-                            unsigned int nBufferFrames, double streamTime,
-                            RtAudioStreamStatus status, void* userData);
+    // miniaudio callback
+    static void audioCallback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount);
     
     // Internal mixing logic
     void mixAudio(float* outputBuffer, unsigned int nFrames);
     
-    RtAudio audio_;
+    ma_device device_;
+    ma_device_config deviceConfig_;
     unsigned int sampleRate_;
     unsigned int bufferFrames_;
     std::atomic<bool> running_;
