@@ -456,8 +456,47 @@ int main(int argc, char* argv[]) {
                 clrtoeol();
                 mvprintw(patternRow, 6, "\"%s\"", trackManager.getCurrentSeed().c_str());
                 patternRow++;
+                
+                // Display melody progress
+                double melodyLengthBeats = audioEngine.getMelodyLengthBeats();
+                double melodyProgressBeats = audioEngine.getMelodyProgressBeats();
+                float melodyProgressPercent = audioEngine.getMelodyProgressPercent();
+                
+                if (melodyLengthBeats > 0.0) {
+                    attron(COLOR_PAIR(2) | A_BOLD);
+                    mvprintw(patternRow, 0, "Loop: ");
+                    attroff(COLOR_PAIR(2) | A_BOLD);
+                    
+                    // Show length in beats (rounded to 1 decimal)
+                    mvprintw(patternRow, 6, "%.1f beats ", melodyLengthBeats);
+                    
+                    // Progress bar (32 characters to match step display)
+                    mvprintw(patternRow, 20, "[");
+                    int barWidth = 32;
+                    int filledWidth = static_cast<int>((melodyProgressPercent / 100.0f) * barWidth);
+                    
+                    for (int i = 0; i < barWidth; i++) {
+                        if (i < filledWidth) {
+                            attron(COLOR_PAIR(3));
+                            mvprintw(patternRow, 21 + i, "=");
+                            attroff(COLOR_PAIR(3));
+                        } else if (i == filledWidth) {
+                            attron(COLOR_PAIR(3) | A_BOLD);
+                            mvprintw(patternRow, 21 + i, ">");
+                            attroff(COLOR_PAIR(3) | A_BOLD);
+                        } else {
+                            mvprintw(patternRow, 21 + i, "-");
+                        }
+                    }
+                    mvprintw(patternRow, 53, "]");
+                    
+                    // Show beat position
+                    mvprintw(patternRow, 55, "%.1f/%.1f", melodyProgressBeats, melodyLengthBeats);
+                    
+                    patternRow++;
+                }
 
-                patternRow++; // Empty line after seed
+                patternRow++; // Empty line before pattern
                 
                 // Draw pattern visualization (piano roll style)
                 std::vector<std::string> trackIds = {"kicks", "hats", "drums", "percs"};

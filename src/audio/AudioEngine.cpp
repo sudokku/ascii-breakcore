@@ -157,6 +157,11 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
             
             // Detect step boundary crossing
             if (step != lastStep_) {
+                // SYNC FIX: Reset melody position when pattern loops (step 0)
+                if (step == 0 && lastStep_ != -1) {
+                    backgroundLoopPosition_ = 0;
+                }
+                
                 // Get samples to trigger for this step
                 auto samplesToTrigger = stepCallback_(step);
                 
@@ -276,6 +281,49 @@ void AudioEngine::resetSequencer() {
     lastStep_ = -1;
     backgroundLoopPosition_ = 0;
     std::cout << "[AudioEngine] Sequencer reset (sample-accurate)" << std::endl;
+}
+
+double AudioEngine::getMelodyLengthSeconds() const {
+    if (backgroundLoopId_ < 0 || backgroundLoopId_ >= static_cast<int>(samples_.size())) {
+        return 0.0;
+    }
+    
+    auto& sample = samples_[backgroundLoopId_];
+    size_t totalFrames = sample->getFrameCount();
+    return static_cast<double>(totalFrames) / sampleRate_;
+}
+
+double AudioEngine::getMelodyLengthBeats() const {
+    double seconds = getMelodyLengthSeconds();
+    double beatsPerSecond = bpm_.load() / 60.0;
+    return seconds * beatsPerSecond;
+}
+
+double AudioEngine::getMelodyProgressSeconds() const {
+    if (backgroundLoopId_ < 0 || backgroundLoopId_ >= static_cast<int>(samples_.size())) {
+        return 0.0;
+    }
+    
+    return static_cast<double>(backgroundLoopPosition_) / sampleRate_;
+}
+
+double AudioEngine::getMelodyProgressBeats() const {
+    double seconds = getMelodyProgressSeconds();
+    double beatsPerSecond = bpm_.load() / 60.0;
+    return seconds * beatsPerSecond;
+}
+
+float AudioEngine::getMelodyProgressPercent() const {
+    if (backgroundLoopId_ < 0 || backgroundLoopId_ >= static_cast<int>(samples_.size())) {
+        return 0.0f;
+    }
+    
+    auto& sample = samples_[backgroundLoopId_];
+    size_t totalFrames = sample->getFrameCount();
+    
+    if (totalFrames == 0) return 0.0f;
+    
+    return (static_cast<float>(backgroundLoopPosition_) / totalFrames) * 100.0f;
 }
 
 } // namespace audio

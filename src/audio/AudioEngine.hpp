@@ -49,6 +49,13 @@ public:
     void setStepCallback(std::function<std::vector<int>(int)> callback);
     void resetSequencer();
     int getCurrentStep() const { return currentStep_; }
+    
+    // Melody progress tracking
+    double getMelodyLengthSeconds() const;
+    double getMelodyLengthBeats() const;
+    double getMelodyProgressSeconds() const;
+    double getMelodyProgressBeats() const;
+    float getMelodyProgressPercent() const;
 
 private:
     // miniaudio callback
