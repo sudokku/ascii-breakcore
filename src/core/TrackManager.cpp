@@ -50,27 +50,80 @@ void TrackManager::generateTrackPattern(Track& track, const std::string& trackId
     std::uniform_int_distribution<size_t> sampleDist(0, track.sampleIds.size() - 1);
     std::uniform_real_distribution<float> probDist(0.0f, 1.0f);
     
-    // Track-specific pattern generation
-    if (trackId == "hats") {
-        // HATS: Dense groove pattern (every 2-4 steps)
-        for (int i = 0; i < stepCount_; i++) {
-            // Higher probability on even steps (16th note groove)
-            float prob = (i % 2 == 0) ? 0.8f : 0.4f;
+    // Track-specific pattern generation - PROPER BREAKCORE PATTERNS
+    if (trackId == "drums") {
+        // ══════════════════════════════════════════════════════════
+        // DRUMS (SNARES) - GENERATE FIRST (other tracks avoid these)
+        // ══════════════════════════════════════════════════════════
+        
+        // Proper breakcore snare patterns (Amen, Jungle, Drill)
+        std::vector<std::vector<int>> drumPatterns = {
+            // Pattern 0: AMEN BREAK (Classic)
+            {4, 5, 10, 14, 20, 21, 26, 30},
             
-            if (probDist(rng) < prob) {
-                int sampleIdx = track.sampleIds[sampleDist(rng)];
-                track.pattern[i].push_back(sampleIdx);
+            // Pattern 1: JUNGLE (Fast DnB)
+            {4, 12, 20, 28},
+            
+            // Pattern 2: DRILL (Buildup with rolls)
+            {6, 7, 10, 11, 12, 13, 14, 15, 22, 23, 26, 27, 28, 29, 30, 31},
+            
+            // Pattern 3: MINIMAL BACKBEAT
+            {4, 20}
+        };
+        
+        int patternIdx = rng() % drumPatterns.size();
+        const auto& positions = drumPatterns[patternIdx];
+        
+        // Always include backbeat positions (4, 12, 20, 28) for foundation
+        std::vector<int> backbeat = {4, 12, 20, 28};
+        for (int pos : backbeat) {
+            if (pos < stepCount_ && patternIdx != 2) { // Skip for drill pattern
+                int sampleIdx = track.sampleIds[0]; // Use first sample
+                track.pattern[pos].push_back(sampleIdx);
             }
         }
+        
+        // Add pattern-specific hits
+        for (int pos : positions) {
+            if (pos < stepCount_) {
+                // Skip if already added by backbeat
+                bool alreadyHas = false;
+                for (int sample : track.pattern[pos]) {
+                    if (sample == track.sampleIds[0]) {
+                        alreadyHas = true;
+                        break;
+                    }
+                }
+                if (!alreadyHas) {
+                    int sampleIdx = track.sampleIds[0];
+                    track.pattern[pos].push_back(sampleIdx);
+                }
+            }
+        }
+        
+        std::cout << "[Track:drums] Snare pattern " << patternIdx 
+                  << (patternIdx == 0 ? " (AMEN)" : 
+                      patternIdx == 1 ? " (JUNGLE)" : 
+                      patternIdx == 2 ? " (DRILL)" : " (MINIMAL)") << std::endl;
     }
     else if (trackId == "kicks") {
-        // KICKS: Foundation on strong beats
-        // Four-on-floor or syncopated patterns
+        // ══════════════════════════════════════════════════════════
+        // KICKS - COMPLEMENT SNARES (avoid steps 4, 12, 20, 28)
+        // ══════════════════════════════════════════════════════════
+        
+        // Proper breakcore kick patterns that AVOID snare positions
         std::vector<std::vector<int>> kickPatterns = {
-            {0, 8, 16, 24},                  // Four on floor
-            {0, 6, 16, 22},                  // Syncopated
-            {0, 4, 8, 12, 16, 20, 24, 28},  // Double time
-            {0, 16}                          // Minimal (halftime)
+            // Pattern 0: AMEN KICKS (match Amen break)
+            {0, 6, 16, 22},
+            
+            // Pattern 1: JUNGLE KICKS (syncopated)
+            {0, 3, 8, 11, 16, 19, 24, 27},
+            
+            // Pattern 2: FOUR-ON-FLOOR (avoid snares)
+            {0, 8, 16, 24},
+            
+            // Pattern 3: MINIMAL (halftime)
+            {0, 16}
         };
         
         int patternIdx = rng() % kickPatterns.size();
@@ -78,61 +131,64 @@ void TrackManager::generateTrackPattern(Track& track, const std::string& trackId
         
         for (int pos : positions) {
             if (pos < stepCount_) {
-                int sampleIdx = track.sampleIds[sampleDist(rng)];
+                int sampleIdx = track.sampleIds[0];
                 track.pattern[pos].push_back(sampleIdx);
             }
         }
         
-        std::cout << "[Track:kicks] Using pattern " << patternIdx << std::endl;
+        std::cout << "[Track:kicks] Kick pattern " << patternIdx 
+                  << (patternIdx == 0 ? " (AMEN)" : 
+                      patternIdx == 1 ? " (JUNGLE)" : 
+                      patternIdx == 2 ? " (4-ON-FLOOR)" : " (MINIMAL)") << std::endl;
     }
-    else if (trackId == "drums") {
-        // DRUMS: Snares on backbeat + fills
-        std::vector<std::vector<int>> drumPatterns = {
-            {4, 12, 20, 28},                 // Simple backbeat
-            {4, 10, 14, 20, 26, 30},        // Amen-style
-            {4, 8, 12, 20, 24, 28},         // Syncopated
-            {8, 24}                          // Minimal
-        };
+    else if (trackId == "hats") {
+        // ══════════════════════════════════════════════════════════
+        // HATS - CONSTANT 16TH GROOVE (foundation)
+        // ══════════════════════════════════════════════════════════
         
-        int patternIdx = rng() % drumPatterns.size();
-        const auto& positions = drumPatterns[patternIdx];
+        float density = probDist(rng);
+        int sampleIdx = track.sampleIds[0];
         
-        for (int pos : positions) {
-            if (pos < stepCount_) {
-                int sampleIdx = track.sampleIds[sampleDist(rng)];
-                track.pattern[pos].push_back(sampleIdx);
+        if (density < 0.33f) {
+            // SPARSE: Only even 16ths (0, 2, 4, 6...)
+            for (int i = 0; i < stepCount_; i += 2) {
+                track.pattern[i].push_back(sampleIdx);
             }
+            std::cout << "[Track:hats] Sparse groove (8th notes)" << std::endl;
         }
-        
-        // Add occasional fills in last 8 steps
-        if (probDist(rng) < 0.5f) {
-            for (int i = 24; i < stepCount_; i++) {
-                if (probDist(rng) < 0.4f) {
-                    int sampleIdx = track.sampleIds[sampleDist(rng)];
+        else if (density < 0.66f) {
+            // MEDIUM: All even + some odd
+            for (int i = 0; i < stepCount_; i++) {
+                if (i % 2 == 0 || probDist(rng) < 0.5f) {
                     track.pattern[i].push_back(sampleIdx);
                 }
             }
+            std::cout << "[Track:hats] Medium groove (16th notes with gaps)" << std::endl;
         }
-        
-        std::cout << "[Track:drums] Using pattern " << patternIdx << std::endl;
-    }
-    else if (trackId == "percs") {
-        // PERCS: Sparse accents and fills
-        for (int i = 0; i < stepCount_; i++) {
-            // Lower density, emphasize certain positions
-            float prob = 0.15f;
-            
-            // Higher on accents (every 4 steps)
-            if (i % 4 == 0) prob = 0.35f;
-            
-            // Even higher on bar boundaries
-            if (i % 16 == 0) prob = 0.5f;
-            
-            if (probDist(rng) < prob) {
-                int sampleIdx = track.sampleIds[sampleDist(rng)];
+        else {
+            // DENSE: Constant 16ths
+            for (int i = 0; i < stepCount_; i++) {
                 track.pattern[i].push_back(sampleIdx);
             }
+            std::cout << "[Track:hats] Dense groove (constant 16ths)" << std::endl;
         }
+    }
+    else if (trackId == "percs") {
+        // ══════════════════════════════════════════════════════════
+        // PERCS - SPARSE ACCENTS (avoid kick/snare clashes)
+        // ══════════════════════════════════════════════════════════
+        
+        // Only on accents, never on kick/snare positions
+        std::vector<int> accentPositions = {1, 9, 17, 25}; // Between strong beats
+        int sampleIdx = track.sampleIds[0];
+        
+        for (int pos : accentPositions) {
+            if (probDist(rng) < 0.6f) { // 60% chance
+                track.pattern[pos].push_back(sampleIdx);
+            }
+        }
+        
+        std::cout << "[Track:percs] Sparse accents" << std::endl;
     }
 }
 

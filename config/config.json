@@ -33,27 +33,11 @@
   "tracks": {
     "hats": {
       "name": "Hats",
-      "description": "Hi-hats and cymbals for groove",
+      "description": "Hi-hats for groove",
       "samples": [
         {
           "sample": "assets/samples/hihat-808.wav",
-          "description": "808 closed hihat"
-        },
-        {
-          "sample": "assets/samples/hihat-acoustic01.wav",
-          "description": "Acoustic hihat"
-        },
-        {
-          "sample": "assets/samples/hihat-analog.wav",
-          "description": "Analog hihat"
-        },
-        {
-          "sample": "assets/samples/openhat-808.wav",
-          "description": "808 open hihat"
-        },
-        {
-          "sample": "assets/samples/openhat-analog.wav",
-          "description": "Analog open hihat"
+          "description": "808 hihat"
         }
       ]
     },
@@ -63,87 +47,27 @@
       "samples": [
         {
           "sample": "assets/samples/kick-808.wav",
-          "description": "Classic 808 kick"
-        },
-        {
-          "sample": "assets/samples/kick-acoustic01.wav",
-          "description": "Acoustic kick"
-        },
-        {
-          "sample": "assets/samples/kick-deep.wav",
-          "description": "Deep sub kick"
-        },
-        {
-          "sample": "assets/samples/kick-electro01.wav",
-          "description": "Electronic kick"
+          "description": "808 kick"
         }
       ]
     },
     "drums": {
       "name": "Drums",
-      "description": "Snares and toms for rhythm",
+      "description": "Snares for rhythm",
       "samples": [
         {
           "sample": "assets/samples/snare-808.wav",
           "description": "808 snare"
-        },
-        {
-          "sample": "assets/samples/snare-acoustic01.wav",
-          "description": "Acoustic snare"
-        },
-        {
-          "sample": "assets/samples/snare-brute.wav",
-          "description": "Heavy snare"
-        },
-        {
-          "sample": "assets/samples/snare-electro.wav",
-          "description": "Electronic snare"
-        },
-        {
-          "sample": "assets/samples/tom-808.wav",
-          "description": "808 tom"
-        },
-        {
-          "sample": "assets/samples/tom-acoustic01.wav",
-          "description": "Acoustic tom"
         }
       ]
     },
     "percs": {
       "name": "Percussion",
-      "description": "Claps, percs, and effects",
+      "description": "Percussion for texture",
       "samples": [
-        {
-          "sample": "assets/samples/clap-808.wav",
-          "description": "808 clap"
-        },
-        {
-          "sample": "assets/samples/clap-analog.wav",
-          "description": "Analog clap"
-        },
         {
           "sample": "assets/samples/perc-808.wav",
           "description": "808 perc"
-        },
-        {
-          "sample": "assets/samples/perc-metal.wav",
-          "description": "Metallic perc"
-        },
-        {
-          "sample": "assets/samples/perc-laser.wav",
-          "description": "Laser perc"
-        },
-        {
-          "sample": "assets/samples/crash-808.wav",
-          "description": "808 crash"
-        },
-        {
-          "sample": "assets/samples/cowbell-808.wav",
-          "description": "808 cowbell"
-        },
-        {
-          "sample": "assets/samples/shaker-analog.wav",
-          "description": "Analog shaker"
         }
       ]
     }

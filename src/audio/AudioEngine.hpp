@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 #include <atomic>
+#include <functional>
 #include "audio/Sample.hpp"
 
 namespace audio {
@@ -11,6 +12,7 @@ namespace audio {
 /**
  * AudioEngine - manages real-time audio playback using miniaudio
  * Handles mixing of multiple samples and background loops
+ * Now includes sample-accurate sequencing for tight timing
  */
 class AudioEngine {
 public:
@@ -40,6 +42,13 @@ public:
     
     // Get current peak level for visualization (0.0 - 1.0)
     float getPeakLevel(int channel) const;
+    
+    // Sample-accurate sequencing
+    void setBPM(double bpm);
+    double getBPM() const { return bpm_; }
+    void setStepCallback(std::function<std::vector<int>(int)> callback);
+    void resetSequencer();
+    int getCurrentStep() const { return currentStep_; }
 
 private:
     // miniaudio callback
@@ -67,6 +76,15 @@ private:
     
     // Peak detection for visualization
     mutable std::atomic<float> peakLevels_[2];
+    
+    // Sample-accurate sequencing
+    std::atomic<double> bpm_;
+    std::atomic<uint64_t> totalSampleCount_;  // Total samples processed since start
+    std::atomic<int> currentStep_;
+    int lastStep_;
+    int stepCount_;  // Total steps in pattern (usually 32)
+    std::function<std::vector<int>(int)> stepCallback_;  // Gets samples for a step
+    std::vector<int> pendingSamples_;  // Samples to trigger in current buffer
 };
 
 } // namespace audio

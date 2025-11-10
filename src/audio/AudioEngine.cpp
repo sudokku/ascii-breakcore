@@ -8,7 +8,7 @@
 namespace audio {
 
     AudioEngine::AudioEngine()
-        : sampleRate_(44100), bufferFrames_(1024), running_(false), backgroundLoopId_(-1), loopBackground_(false), backgroundLoopPosition_(0), masterVolume_(0.7f)
+        : sampleRate_(44100), bufferFrames_(1024), running_(false), backgroundLoopId_(-1), loopBackground_(false), backgroundLoopPosition_(0), masterVolume_(0.7f), bpm_(174.0), totalSampleCount_(0), currentStep_(0), lastStep_(-1), stepCount_(32)
     {
         peakLevels_[0] = 0.0f;
         peakLevels_[1] = 0.0f;
@@ -144,6 +144,38 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
     // Clear output buffer
     std::memset(outputBuffer, 0, nFrames * 2 * sizeof(float));
 
+    // SAMPLE-ACCURATE SEQUENCING - Process step changes frame-by-frame
+    if (stepCallback_) {
+        double samplesPerBeat = (sampleRate_ * 60.0) / bpm_.load();
+        double samplesPerStep = samplesPerBeat / 4.0;  // 16th notes (4 steps per beat)
+        
+        for (unsigned int frame = 0; frame < nFrames; ++frame) {
+            uint64_t samplePos = totalSampleCount_ + frame;
+            
+            // Calculate current step from sample position
+            int step = static_cast<int>((samplePos / samplesPerStep)) % stepCount_;
+            
+            // Detect step boundary crossing
+            if (step != lastStep_) {
+                // Get samples to trigger for this step
+                auto samplesToTrigger = stepCallback_(step);
+                
+                // Trigger all samples for this step
+                for (int sampleId : samplesToTrigger) {
+                    if (sampleId >= 0 && sampleId < static_cast<int>(samples_.size())) {
+                        samples_[sampleId]->trigger();
+                    }
+                }
+                
+                lastStep_ = step;
+                currentStep_ = step;
+            }
+        }
+        
+        // Update total sample count
+        totalSampleCount_ += nFrames;
+    }
+
     // Mix all currently playing samples (drums, one-shots)
     for (auto& sample : samples_) {
         if (!sample->isPlaying()) continue;
@@ -224,6 +256,26 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
     // Update peak levels for visualization
     peakLevels_[0] = std::max(peakLevels_[0].load(), peakL);
     peakLevels_[1] = std::max(peakLevels_[1].load(), peakR);
+}
+
+void AudioEngine::setBPM(double bpm) {
+    if (bpm > 0.0 && bpm <= 999.0) {
+        bpm_ = bpm;
+        std::cout << "[AudioEngine] BPM set to: " << bpm << std::endl;
+    }
+}
+
+void AudioEngine::setStepCallback(std::function<std::vector<int>(int)> callback) {
+    stepCallback_ = callback;
+    std::cout << "[AudioEngine] Step callback registered" << std::endl;
+}
+
+void AudioEngine::resetSequencer() {
+    totalSampleCount_ = 0;
+    currentStep_ = 0;
+    lastStep_ = -1;
+    backgroundLoopPosition_ = 0;
+    std::cout << "[AudioEngine] Sequencer reset (sample-accurate)" << std::endl;
 }
 
 } // namespace audio

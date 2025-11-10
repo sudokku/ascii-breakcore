@@ -162,6 +162,14 @@ int main(int argc, char* argv[]) {
         sequencer.setBPM(config.value("default_bpm", 140.0));
     }
 
+    // Set up sample-accurate step callback (drums now triggered in audio thread!)
+    audioEngine.setStepCallback([&trackManager](int step) -> std::vector<int> {
+        return trackManager.getSamplesForStep(step);
+    });
+    
+    // Sync BPM between sequencer and audio engine
+    audioEngine.setBPM(sequencer.getBPM());
+    
     // Start audio engine
     if (!audioEngine.start()) {
         std::cerr << "Failed to start audio engine" << std::endl;
@@ -182,13 +190,11 @@ int main(int argc, char* argv[]) {
     std::string currentPattern;
     std::string inputBuffer;
     std::string statusMessage = "Press Shift+E to edit seed. Use h/k/d/p to toggle tracks.";
-    int currentStep = -1;
-    int lastTriggeredStep = -1;
     auto lastUpdateTime = std::chrono::steady_clock::now();
     bool editMode = false; // When true, only typing/backspace/enter/esc work
-
-    // Calculate timing for 16th note steps (4 steps per beat)
-    const double stepsPerBeat = 4.0;
+    
+    std::cout << "\n✓ Sample-accurate timing enabled!" << std::endl;
+    std::cout << "  Drums are now locked to melody with ZERO drift" << std::endl;
 
     while (g_running) {
         // Handle input
@@ -221,6 +227,7 @@ int main(int argc, char* argv[]) {
 
                         // Reset sequencer and melody for sync
                         sequencer.reset();
+                        audioEngine.resetSequencer();  // Reset audio engine timing too
                         if (!loopIds.empty())
                         {
                             audioEngine.stopBackgroundLoop();
@@ -231,7 +238,6 @@ int main(int argc, char* argv[]) {
                         inputBuffer.clear();
                         editMode = false;
                         statusMessage = "Patterns generated! Playing...";
-                        lastTriggeredStep = -1;
                     }
                     else
                     {
@@ -280,6 +286,7 @@ int main(int argc, char* argv[]) {
                 {
                     // Reset sequencer and all tracks (Shift+R only)
                     sequencer.reset();
+                    audioEngine.resetSequencer();  // Reset audio engine timing too
                     sequencer.start();
 
                     // Stop and restart melody
@@ -293,8 +300,6 @@ int main(int argc, char* argv[]) {
                     currentPattern.clear();
                     statusMessage = "Reset! All tracks and melody synced.";
                     editMode = false;
-                    currentStep = -1;
-                    lastTriggeredStep = -1;
                 }
                 else if (key == 'h' || key == 'H')
                 {
@@ -323,13 +328,17 @@ int main(int argc, char* argv[]) {
                 else if (key == '+' || key == '=')
                 {
                     // Increase BPM
-                    sequencer.setBPM(sequencer.getBPM() + 5.0);
+                    double newBPM = sequencer.getBPM() + 5.0;
+                    sequencer.setBPM(newBPM);
+                    audioEngine.setBPM(newBPM);  // Sync to audio engine
                     statusMessage = "BPM increased";
                 }
                 else if (key == '-' || key == '_')
                 {
                     // Decrease BPM
-                    sequencer.setBPM(sequencer.getBPM() - 5.0);
+                    double newBPM = sequencer.getBPM() - 5.0;
+                    sequencer.setBPM(newBPM);
+                    audioEngine.setBPM(newBPM);  // Sync to audio engine
                     statusMessage = "BPM decreased";
                 }
                 else if (key >= '1' && key <= '9')
@@ -343,6 +352,7 @@ int main(int argc, char* argv[]) {
                         // Stop current loop, reset sequencer, start new loop
                         audioEngine.stopBackgroundLoop();
                         sequencer.reset();
+                        audioEngine.resetSequencer();
                         audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
                         sequencer.start();
 
@@ -350,9 +360,9 @@ int main(int argc, char* argv[]) {
                         if (loopBPMs[currentLoopIndex] > 0)
                         {
                             sequencer.setBPM(loopBPMs[currentLoopIndex]);
+                            audioEngine.setBPM(loopBPMs[currentLoopIndex]);  // Sync to audio engine
                         }
 
-                        lastTriggeredStep = -1;
                         statusMessage = "Switched to: " + loopNames[currentLoopIndex] + " (synced)";
                     }
                     else
@@ -363,27 +373,8 @@ int main(int argc, char* argv[]) {
             }
         }
         
-        // Calculate current step in pattern
-        bool hasPattern = !trackManager.getCurrentSeed().empty();
-        if (hasPattern)
-        {
-            double currentBeat = sequencer.getCurrentBeat();
-            int stepCount = trackManager.getStepCount();
-
-            // Calculate step based on 16th notes
-            currentStep = static_cast<int>(currentBeat * stepsPerBeat) % stepCount;
-
-            // Trigger samples when we advance to a new step
-            if (currentStep != lastTriggeredStep)
-            {
-                auto samples = trackManager.getSamplesForStep(currentStep);
-                for (int sampleId : samples)
-                {
-                    audioEngine.playSample(sampleId);
-                }
-                lastTriggeredStep = currentStep;
-            }
-        }
+        // Get current step from audio engine (for display only - triggering happens in audio callback)
+        int currentStep = audioEngine.getCurrentStep();
 
         // Update display (throttle to ~30 FPS)
         auto now = std::chrono::steady_clock::now();
@@ -457,7 +448,7 @@ int main(int argc, char* argv[]) {
                 patternRow++;
             }
 
-            if (hasPattern && !currentPattern.empty())
+            if (!trackManager.getCurrentSeed().empty() && !currentPattern.empty())
             {
                 attron(COLOR_PAIR(2) | A_BOLD);
                 mvprintw(patternRow, 0, "Seed: ");
