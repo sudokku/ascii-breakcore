@@ -13,6 +13,7 @@
 #include "audio/TempoDetector.hpp"
 #include "core/Sequencer.hpp"
 #include "core/TrackManager.hpp"
+#include "core/PartManager.hpp"
 #include "ui/TerminalUI.hpp"
 
 // Global flag for graceful shutdown
@@ -21,6 +22,18 @@ volatile sig_atomic_t g_running = 1;
 void signalHandler(int signal) {
     if (signal == SIGINT || signal == SIGTERM) {
         g_running = 0;
+    }
+}
+
+// Helper function to convert PatternMode to string
+std::string getPatternModeName(core::PatternMode mode) {
+    switch (mode) {
+        case core::PatternMode::AMEN:    return "Amen Break";
+        case core::PatternMode::JUNGLE:  return "Jungle/DnB";
+        case core::PatternMode::DRILL:   return "Drill";
+        case core::PatternMode::MINIMAL: return "Minimal";
+        case core::PatternMode::RANDOM:  return "Random";
+        default:                         return "Unknown";
     }
 }
 
@@ -35,6 +48,7 @@ int main(int argc, char* argv[]) {
     // Initialize components
     audio::AudioEngine audioEngine;
     core::TrackManager trackManager;
+    core::PartManager partManager;
     core::Sequencer sequencer;
     ui::TerminalUI terminal;
 
@@ -186,15 +200,32 @@ int main(int argc, char* argv[]) {
     // Start sequencer
     sequencer.start();
     
+    // Initialize with a default part
+    partManager.createPart("Part 1");
+    core::Part* currentPart = partManager.getCurrentPart();
+    if (currentPart) {
+        currentPart->patternMode = core::PatternMode::RANDOM;
+        currentPart->seed = "";
+        currentPart->melodyId = !loopIds.empty() ? 0 : -1;
+        currentPart->bpm = sequencer.getBPM();
+        // Initialize track states (all enabled by default)
+        currentPart->trackStates["hats"] = true;
+        currentPart->trackStates["kicks"] = true;
+        currentPart->trackStates["drums"] = true;
+        currentPart->trackStates["percs"] = true;
+    }
+    
     // Main application state
     std::string currentPattern;
     std::string inputBuffer;
-    std::string statusMessage = "Press Shift+E to edit seed. Use h/k/d/p to toggle tracks.";
+    std::string statusMessage = "Press Shift+E to edit seed | Shift+N for new part | Arrow keys to switch parts";
     auto lastUpdateTime = std::chrono::steady_clock::now();
     bool editMode = false; // When true, only typing/backspace/enter/esc work
+    bool partsMode = false; // When true, show parts list instead of pattern
     
     std::cout << "\n✓ Sample-accurate timing enabled!" << std::endl;
     std::cout << "  Drums are now locked to melody with ZERO drift" << std::endl;
+    std::cout << "✓ Parts system initialized (Part 1 created)" << std::endl;
 
     while (g_running) {
         // Handle input
@@ -223,6 +254,12 @@ int main(int argc, char* argv[]) {
                         while (currentPattern.length() < 32)
                         {
                             currentPattern += ' ';
+                        }
+
+                        // Update current part with new seed
+                        core::Part* currentPartPtr = partManager.getCurrentPart();
+                        if (currentPartPtr) {
+                            currentPartPtr->seed = inputBuffer;
                         }
 
                         // Reset sequencer and melody for sync
@@ -305,55 +342,227 @@ int main(int argc, char* argv[]) {
                 {
                     // Toggle HATS track
                     trackManager.toggleTrack("hats");
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->trackStates["hats"] = trackManager.isTrackEnabled("hats");
+                    }
                     statusMessage = "Toggled Hats track";
                 }
                 else if (key == 'k' || key == 'K')
                 {
                     // Toggle KICKS track
                     trackManager.toggleTrack("kicks");
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->trackStates["kicks"] = trackManager.isTrackEnabled("kicks");
+                    }
                     statusMessage = "Toggled Kicks track";
                 }
                 else if (key == 'd' || key == 'D')
                 {
                     // Toggle DRUMS track
                     trackManager.toggleTrack("drums");
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->trackStates["drums"] = trackManager.isTrackEnabled("drums");
+                    }
                     statusMessage = "Toggled Drums track";
                 }
                 else if (key == 'p' || key == 'P')
                 {
                     // Toggle PERCS track
                     trackManager.toggleTrack("percs");
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->trackStates["percs"] = trackManager.isTrackEnabled("percs");
+                    }
                     statusMessage = "Toggled Percussion track";
                 }
                 else if (key == 'A')
                 {
                     // Shift+A - Select AMEN pattern mode
                     trackManager.setPatternMode(core::PatternMode::AMEN);
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->patternMode = core::PatternMode::AMEN;
+                    }
                     statusMessage = "Pattern mode: Amen Break";
                 }
                 else if (key == 'J')
                 {
                     // Shift+J - Select JUNGLE pattern mode
                     trackManager.setPatternMode(core::PatternMode::JUNGLE);
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->patternMode = core::PatternMode::JUNGLE;
+                    }
                     statusMessage = "Pattern mode: Jungle/DnB";
                 }
                 else if (key == 'B')
                 {
                     // Shift+B - Select DRILL (Buildup) pattern mode
                     trackManager.setPatternMode(core::PatternMode::DRILL);
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->patternMode = core::PatternMode::DRILL;
+                    }
                     statusMessage = "Pattern mode: Drill";
                 }
                 else if (key == 'M')
                 {
                     // Shift+M - Select MINIMAL pattern mode
                     trackManager.setPatternMode(core::PatternMode::MINIMAL);
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->patternMode = core::PatternMode::MINIMAL;
+                    }
                     statusMessage = "Pattern mode: Minimal";
                 }
                 else if (key == 'X')
                 {
                     // Shift+X - Random pattern mode (original behavior)
                     trackManager.setPatternMode(core::PatternMode::RANDOM);
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->patternMode = core::PatternMode::RANDOM;
+                    }
                     statusMessage = "Pattern mode: Random";
+                }
+                else if (key == 'N')
+                {
+                    // Shift+N - Create new part
+                    int newId = partManager.createPart("Part " + std::to_string(partManager.getPartCount() + 1));
+                    partManager.setCurrentPart(newId);
+                    core::Part* newPart = partManager.getCurrentPart();
+                    if (newPart) {
+                        // Initialize with current settings
+                        newPart->patternMode = trackManager.getPatternMode();
+                        newPart->seed = trackManager.getCurrentSeed();
+                        newPart->bpm = sequencer.getBPM();
+                        newPart->melodyId = currentLoopIndex;
+                        // Capture current track states
+                        newPart->trackStates["hats"] = trackManager.isTrackEnabled("hats");
+                        newPart->trackStates["kicks"] = trackManager.isTrackEnabled("kicks");
+                        newPart->trackStates["drums"] = trackManager.isTrackEnabled("drums");
+                        newPart->trackStates["percs"] = trackManager.isTrackEnabled("percs");
+                    }
+                    statusMessage = "Created new part " + std::to_string(partManager.getPartCount());
+                }
+                else if (key == 'D' && partManager.getPartCount() > 0)
+                {
+                    // Shift+D - Duplicate current part
+                    int newId = partManager.duplicateCurrentPart();
+                    if (newId != -1) {
+                        partManager.setCurrentPart(newId);
+                        statusMessage = "Part duplicated";
+                    }
+                }
+                else if (key == 'P')
+                {
+                    // Shift+P - Toggle parts view mode
+                    partsMode = !partsMode;
+                    statusMessage = partsMode ? "Parts mode ON" : "Parts mode OFF";
+                }
+                else if (key == KEY_LEFT || key == KEY_UP)
+                {
+                    // Left Arrow or Up Arrow - Previous part
+                    if (partManager.hasPreviousPart()) {
+                        partManager.previousPart();
+                        // Load the part's settings
+                        core::Part* part = partManager.getCurrentPart();
+                        if (part) {
+                            // Restore pattern mode
+                            trackManager.setPatternMode(part->patternMode);
+                            
+                            // Restore seed
+                            if (!part->seed.empty()) {
+                                trackManager.generatePatterns(part->seed, 32);
+                                currentPattern = part->seed;
+                                while (currentPattern.length() < 32) {
+                                    currentPattern += ' ';
+                                }
+                            }
+                            
+                            // Restore track states
+                            trackManager.enableTrack("hats", part->trackStates["hats"]);
+                            trackManager.enableTrack("kicks", part->trackStates["kicks"]);
+                            trackManager.enableTrack("drums", part->trackStates["drums"]);
+                            trackManager.enableTrack("percs", part->trackStates["percs"]);
+                            
+                            // Restore BPM
+                            sequencer.setBPM(part->bpm);
+                            audioEngine.setBPM(part->bpm);
+                            
+                            // Restore melody
+                            if (part->melodyId >= 0 && part->melodyId < static_cast<int>(loopIds.size())) {
+                                currentLoopIndex = part->melodyId;
+                                audioEngine.stopBackgroundLoop();
+                                sequencer.reset();
+                                audioEngine.resetSequencer();
+                                audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
+                                sequencer.start();
+                            }
+                            
+                            statusMessage = "Switched to: " + part->name;
+                        }
+                    } else {
+                        statusMessage = "Already at first part";
+                    }
+                }
+                else if (key == KEY_RIGHT || key == KEY_DOWN)
+                {
+                    // Right Arrow or Down Arrow - Next part
+                    if (partManager.hasNextPart()) {
+                        partManager.nextPart();
+                        // Load the part's settings
+                        core::Part* part = partManager.getCurrentPart();
+                        if (part) {
+                            // Restore pattern mode
+                            trackManager.setPatternMode(part->patternMode);
+                            
+                            // Restore seed
+                            if (!part->seed.empty()) {
+                                trackManager.generatePatterns(part->seed, 32);
+                                currentPattern = part->seed;
+                                while (currentPattern.length() < 32) {
+                                    currentPattern += ' ';
+                                }
+                            }
+                            
+                            // Restore track states
+                            trackManager.enableTrack("hats", part->trackStates["hats"]);
+                            trackManager.enableTrack("kicks", part->trackStates["kicks"]);
+                            trackManager.enableTrack("drums", part->trackStates["drums"]);
+                            trackManager.enableTrack("percs", part->trackStates["percs"]);
+                            
+                            // Restore BPM
+                            sequencer.setBPM(part->bpm);
+                            audioEngine.setBPM(part->bpm);
+                            
+                            // Restore melody
+                            if (part->melodyId >= 0 && part->melodyId < static_cast<int>(loopIds.size())) {
+                                currentLoopIndex = part->melodyId;
+                                audioEngine.stopBackgroundLoop();
+                                sequencer.reset();
+                                audioEngine.resetSequencer();
+                                audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
+                                sequencer.start();
+                            }
+                            
+                            statusMessage = "Switched to: " + part->name;
+                        }
+                    } else {
+                        statusMessage = "Already at last part";
+                    }
                 }
                 else if (key == '+' || key == '=')
                 {
@@ -361,6 +570,11 @@ int main(int argc, char* argv[]) {
                     double newBPM = sequencer.getBPM() + 5.0;
                     sequencer.setBPM(newBPM);
                     audioEngine.setBPM(newBPM);  // Sync to audio engine
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->bpm = newBPM;
+                    }
                     statusMessage = "BPM increased";
                 }
                 else if (key == '-' || key == '_')
@@ -369,6 +583,11 @@ int main(int argc, char* argv[]) {
                     double newBPM = sequencer.getBPM() - 5.0;
                     sequencer.setBPM(newBPM);
                     audioEngine.setBPM(newBPM);  // Sync to audio engine
+                    // Update current part
+                    core::Part* part = partManager.getCurrentPart();
+                    if (part) {
+                        part->bpm = newBPM;
+                    }
                     statusMessage = "BPM decreased";
                 }
                 else if (key >= '1' && key <= '9')
@@ -391,6 +610,12 @@ int main(int argc, char* argv[]) {
                         {
                             sequencer.setBPM(loopBPMs[currentLoopIndex]);
                             audioEngine.setBPM(loopBPMs[currentLoopIndex]);  // Sync to audio engine
+                        }
+                        
+                        // Update current part with new melody
+                        core::Part* part = partManager.getCurrentPart();
+                        if (part) {
+                            part->melodyId = currentLoopIndex;
                         }
 
                         statusMessage = "Switched to: " + loopNames[currentLoopIndex] + " (synced)";
@@ -611,6 +836,59 @@ int main(int argc, char* argv[]) {
 
             patternRow++;
 
+            // Draw current part info
+            core::Part* currentPartPtr = partManager.getCurrentPart();
+            if (currentPartPtr) {
+                attron(COLOR_PAIR(2) | A_BOLD);
+                mvprintw(patternRow, 0, "PART:");
+                attroff(COLOR_PAIR(2) | A_BOLD);
+                
+                attron(COLOR_PAIR(3));
+                mvprintw(patternRow, 6, "%s", currentPartPtr->name.c_str());
+                attroff(COLOR_PAIR(3));
+                
+                mvprintw(patternRow, 30, "(%d/%d)", 
+                         partManager.findPartIndex(currentPartPtr->id) + 1,
+                         partManager.getPartCount());
+                
+                patternRow++;
+            }
+            
+            // Draw parts list if in parts mode
+            if (partsMode && partManager.getPartCount() > 0) {
+                patternRow++;
+                attron(COLOR_PAIR(2) | A_BOLD);
+                mvprintw(patternRow++, 0, "PARTS LIST:");
+                attroff(COLOR_PAIR(2) | A_BOLD);
+                
+                int idx = 0;
+                for (const auto& part : partManager.getAllParts()) {
+                    bool isCurrent = (part.id == partManager.getCurrentPartId());
+                    
+                    if (isCurrent) {
+                        attron(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                    } else {
+                        attron(COLOR_PAIR(1));
+                    }
+                    
+                    mvprintw(patternRow, 2, "%d.", idx + 1);
+                    mvprintw(patternRow, 5, "%s", part.name.c_str());
+                    mvprintw(patternRow, 20, "%-12s", getPatternModeName(part.patternMode).c_str());
+                    mvprintw(patternRow, 33, "%.0f BPM", part.bpm);
+                    
+                    if (isCurrent) {
+                        attroff(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                    } else {
+                        attroff(COLOR_PAIR(1));
+                    }
+                    
+                    patternRow++;
+                    idx++;
+                }
+                
+                patternRow++;
+            }
+
             // Draw track status
             attron(COLOR_PAIR(2) | A_BOLD);
             mvprintw(patternRow++, 0, "TRACKS:");
@@ -670,6 +948,7 @@ int main(int argc, char* argv[]) {
             {
                 mvprintw(patternRow++, 2, "Shift+E - Edit seed | h/k/d/p - Toggle tracks | 1-7 - Switch melody");
                 mvprintw(patternRow++, 2, "Shift+A/J/B/M/X - Amen/Jungle/Drill/Minimal/Random | +/- - BPM");
+                mvprintw(patternRow++, 2, "Shift+N - New part | Shift+D - Duplicate | ←→ Arrows - Switch parts | Shift+P - Parts view");
                 mvprintw(patternRow++, 2, "Shift+R - Reset | Shift+Q - Quit");
             }
 

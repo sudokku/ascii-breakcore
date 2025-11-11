@@ -32,6 +32,7 @@ set(SOURCES
     src/core/Sequencer.cpp
     src/core/AsciiMapper.cpp
     src/core/TrackManager.cpp
+    src/core/PartManager.cpp
 )
 
 # Create executable
