@@ -6,7 +6,7 @@
 namespace core {
 
 TrackManager::TrackManager()
-    : stepCount_(32)
+    : stepCount_(32), patternMode_(PatternMode::RANDOM)
 {
 }
 
@@ -71,7 +71,13 @@ void TrackManager::generateTrackPattern(Track& track, const std::string& trackId
             {4, 20}
         };
         
-        int patternIdx = rng() % drumPatterns.size();
+        // Select pattern based on mode
+        int patternIdx;
+        if (patternMode_ == PatternMode::RANDOM) {
+            patternIdx = rng() % drumPatterns.size();
+        } else {
+            patternIdx = static_cast<int>(patternMode_);
+        }
         const auto& positions = drumPatterns[patternIdx];
         
         // Always include backbeat positions (4, 12, 20, 28) for foundation
@@ -126,7 +132,13 @@ void TrackManager::generateTrackPattern(Track& track, const std::string& trackId
             {0, 16}
         };
         
-        int patternIdx = rng() % kickPatterns.size();
+        // Select pattern based on mode
+        int patternIdx;
+        if (patternMode_ == PatternMode::RANDOM) {
+            patternIdx = rng() % kickPatterns.size();
+        } else {
+            patternIdx = static_cast<int>(patternMode_);
+        }
         const auto& positions = kickPatterns[patternIdx];
         
         for (int pos : positions) {
@@ -146,17 +158,44 @@ void TrackManager::generateTrackPattern(Track& track, const std::string& trackId
         // HATS - CONSTANT 16TH GROOVE (foundation)
         // ══════════════════════════════════════════════════════════
         
-        float density = probDist(rng);
         int sampleIdx = track.sampleIds[0];
         
-        if (density < 0.33f) {
+        // Select density based on pattern mode
+        enum class HatDensity { SPARSE, MEDIUM, DENSE };
+        HatDensity density;
+        
+        if (patternMode_ == PatternMode::RANDOM) {
+            float rand = probDist(rng);
+            if (rand < 0.33f) density = HatDensity::SPARSE;
+            else if (rand < 0.66f) density = HatDensity::MEDIUM;
+            else density = HatDensity::DENSE;
+        } else {
+            // Map pattern modes to hat density
+            switch (patternMode_) {
+                case PatternMode::AMEN:
+                case PatternMode::JUNGLE:
+                    density = HatDensity::DENSE;  // Fast grooves need constant hats
+                    break;
+                case PatternMode::DRILL:
+                    density = HatDensity::MEDIUM;  // Buildup has some gaps
+                    break;
+                case PatternMode::MINIMAL:
+                    density = HatDensity::SPARSE;  // Minimal is sparse
+                    break;
+                default:
+                    density = HatDensity::MEDIUM;
+                    break;
+            }
+        }
+        
+        if (density == HatDensity::SPARSE) {
             // SPARSE: Only even 16ths (0, 2, 4, 6...)
             for (int i = 0; i < stepCount_; i += 2) {
                 track.pattern[i].push_back(sampleIdx);
             }
             std::cout << "[Track:hats] Sparse groove (8th notes)" << std::endl;
         }
-        else if (density < 0.66f) {
+        else if (density == HatDensity::MEDIUM) {
             // MEDIUM: All even + some odd
             for (int i = 0; i < stepCount_; i++) {
                 if (i % 2 == 0 || probDist(rng) < 0.5f) {
@@ -201,6 +240,30 @@ void TrackManager::generatePatterns(const std::string& seed, int stepCount) {
     // Generate patterns for each track
     for (auto& pair : tracks_) {
         generateTrackPattern(pair.second, pair.first, seed);
+    }
+}
+
+void TrackManager::setPatternMode(PatternMode mode) {
+    patternMode_ = mode;
+    std::cout << "[TrackManager] Pattern mode set to: " << getPatternModeName() << std::endl;
+    
+    // Regenerate patterns with new mode if we have a seed
+    if (!currentSeed_.empty()) {
+        std::cout << "[TrackManager] Regenerating patterns..." << std::endl;
+        for (auto& pair : tracks_) {
+            generateTrackPattern(pair.second, pair.first, currentSeed_);
+        }
+    }
+}
+
+std::string TrackManager::getPatternModeName() const {
+    switch (patternMode_) {
+        case PatternMode::AMEN:    return "Amen Break";
+        case PatternMode::JUNGLE:  return "Jungle/DnB";
+        case PatternMode::DRILL:   return "Drill";
+        case PatternMode::MINIMAL: return "Minimal";
+        case PatternMode::RANDOM:  return "Random";
+        default:                   return "Unknown";
     }
 }
 

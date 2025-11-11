@@ -325,6 +325,36 @@ int main(int argc, char* argv[]) {
                     trackManager.toggleTrack("percs");
                     statusMessage = "Toggled Percussion track";
                 }
+                else if (key == 'A')
+                {
+                    // Shift+A - Select AMEN pattern mode
+                    trackManager.setPatternMode(core::PatternMode::AMEN);
+                    statusMessage = "Pattern mode: Amen Break";
+                }
+                else if (key == 'J')
+                {
+                    // Shift+J - Select JUNGLE pattern mode
+                    trackManager.setPatternMode(core::PatternMode::JUNGLE);
+                    statusMessage = "Pattern mode: Jungle/DnB";
+                }
+                else if (key == 'B')
+                {
+                    // Shift+B - Select DRILL (Buildup) pattern mode
+                    trackManager.setPatternMode(core::PatternMode::DRILL);
+                    statusMessage = "Pattern mode: Drill";
+                }
+                else if (key == 'M')
+                {
+                    // Shift+M - Select MINIMAL pattern mode
+                    trackManager.setPatternMode(core::PatternMode::MINIMAL);
+                    statusMessage = "Pattern mode: Minimal";
+                }
+                else if (key == 'X')
+                {
+                    // Shift+X - Random pattern mode (original behavior)
+                    trackManager.setPatternMode(core::PatternMode::RANDOM);
+                    statusMessage = "Pattern mode: Random";
+                }
                 else if (key == '+' || key == '=')
                 {
                     // Increase BPM
@@ -455,6 +485,11 @@ int main(int argc, char* argv[]) {
                 attroff(COLOR_PAIR(2) | A_BOLD);
                 clrtoeol();
                 mvprintw(patternRow, 6, "\"%s\"", trackManager.getCurrentSeed().c_str());
+                
+                // Display pattern mode on the same line
+                attron(COLOR_PAIR(3));
+                mvprintw(patternRow, 50, "Mode: %s", trackManager.getPatternModeName().c_str());
+                attroff(COLOR_PAIR(3));
                 patternRow++;
                 
                 // Display melody progress
@@ -634,7 +669,8 @@ int main(int argc, char* argv[]) {
             else
             {
                 mvprintw(patternRow++, 2, "Shift+E - Edit seed | h/k/d/p - Toggle tracks | 1-7 - Switch melody");
-                mvprintw(patternRow++, 2, "+/- - BPM | Shift+R - Reset | Shift+Q - Quit");
+                mvprintw(patternRow++, 2, "Shift+A/J/B/M/X - Amen/Jungle/Drill/Minimal/Random | +/- - BPM");
+                mvprintw(patternRow++, 2, "Shift+R - Reset | Shift+Q - Quit");
             }
 
             patternRow++;

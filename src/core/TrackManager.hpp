@@ -6,6 +6,15 @@
 
 namespace core {
 
+// Pattern modes (breakcore styles)
+enum class PatternMode {
+    RANDOM = -1,  // Random selection (original behavior)
+    AMEN = 0,     // Classic Amen break
+    JUNGLE = 1,   // Drum & Bass / Jungle
+    DRILL = 2,    // Buildup with rolls
+    MINIMAL = 3   // Sparse / Halftime
+};
+
 // Represents a single audio track (hats, kicks, drums, percs)
 struct Track {
     std::string name;
@@ -27,6 +36,11 @@ public:
     
     // Pattern generation
     void generatePatterns(const std::string& seed, int stepCount = 32);
+    
+    // Pattern mode control
+    void setPatternMode(PatternMode mode);
+    PatternMode getPatternMode() const { return patternMode_; }
+    std::string getPatternModeName() const;
     
     // Playback control
     void toggleTrack(const std::string& trackId);
@@ -51,6 +65,7 @@ private:
     std::map<std::string, Track> tracks_;
     int stepCount_;
     std::string currentSeed_;
+    PatternMode patternMode_;
     
     // Generate pattern for specific track
     void generateTrackPattern(Track& track, const std::string& trackId, const std::string& seed);
