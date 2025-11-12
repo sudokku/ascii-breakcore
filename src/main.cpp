@@ -222,10 +222,33 @@ int main(int argc, char* argv[]) {
     auto lastUpdateTime = std::chrono::steady_clock::now();
     bool editMode = false; // When true, only typing/backspace/enter/esc work
     bool partsMode = false; // When true, show parts list instead of pattern
+    std::atomic<bool> partSwitchPending(false);
+    int nextPartId = -1;
+    
+    // Set up part completion callback (for auto-advancing parts)
+    audioEngine.setPartCompleteCallback([&partSwitchPending, &nextPartId, &partManager]() {
+        core::Part* currentPart = partManager.getCurrentPart();
+        if (currentPart) {
+            int currentIdx = partManager.findPartIndex(currentPart->id);
+            const auto& allParts = partManager.getAllParts();
+            
+            if (currentIdx >= 0 && !allParts.empty()) {
+                // If there's a next part, go to it; otherwise loop back to first part
+                if (currentIdx + 1 < static_cast<int>(allParts.size())) {
+                    nextPartId = allParts[currentIdx + 1].id;
+                } else {
+                    // Loop back to first part
+                    nextPartId = allParts[0].id;
+                }
+                partSwitchPending = true;
+            }
+        }
+    });
     
     std::cout << "\n✓ Sample-accurate timing enabled!" << std::endl;
     std::cout << "  Drums are now locked to melody with ZERO drift" << std::endl;
     std::cout << "✓ Parts system initialized (Part 1 created)" << std::endl;
+    std::cout << "✓ Auto-advance enabled - parts play sequentially!" << std::endl;
 
     while (g_running) {
         // Handle input
@@ -439,22 +462,15 @@ int main(int argc, char* argv[]) {
                 }
                 else if (key == 'N')
                 {
-                    // Shift+N - Create new part
-                    int newId = partManager.createPart("Part " + std::to_string(partManager.getPartCount() + 1));
+                    // Shift+N - Create new part (clone current, insert after)
+                    int newId = partManager.createPartAfterCurrent("Part " + std::to_string(partManager.getPartCount() + 1));
                     partManager.setCurrentPart(newId);
-                    core::Part* newPart = partManager.getCurrentPart();
-                    if (newPart) {
-                        // Initialize with current settings
-                        newPart->patternMode = trackManager.getPatternMode();
-                        newPart->seed = trackManager.getCurrentSeed();
-                        newPart->bpm = sequencer.getBPM();
-                        newPart->melodyId = currentLoopIndex;
-                        // Capture current track states
-                        newPart->trackStates["hats"] = trackManager.isTrackEnabled("hats");
-                        newPart->trackStates["kicks"] = trackManager.isTrackEnabled("kicks");
-                        newPart->trackStates["drums"] = trackManager.isTrackEnabled("drums");
-                        newPart->trackStates["percs"] = trackManager.isTrackEnabled("percs");
-                    }
+                    
+                    // Reset sequencer to start new part fresh
+                    sequencer.reset();
+                    audioEngine.resetSequencer();
+                    sequencer.start();
+                    
                     statusMessage = "Created new part " + std::to_string(partManager.getPartCount());
                 }
                 else if (key == 'D' && partManager.getPartCount() > 0)
@@ -628,6 +644,62 @@ int main(int argc, char* argv[]) {
             }
         }
         
+        // Handle auto-advance part switching (triggered from audio callback)
+        if (partSwitchPending.load()) {
+            partSwitchPending = false;
+            
+            if (nextPartId != -1) {
+                // Store previous melody ID before switching
+                int previousMelodyId = currentLoopIndex;
+                
+                partManager.setCurrentPart(nextPartId);
+                core::Part* part = partManager.getCurrentPart();
+                
+                if (part) {
+                    // Restore pattern mode
+                    trackManager.setPatternMode(part->patternMode);
+                    
+                    // Restore seed
+                    if (!part->seed.empty()) {
+                        trackManager.generatePatterns(part->seed, 32);
+                        currentPattern = part->seed;
+                        while (currentPattern.length() < 32) {
+                            currentPattern += ' ';
+                        }
+                    }
+                    
+                    // Restore track states
+                    trackManager.enableTrack("hats", part->trackStates["hats"]);
+                    trackManager.enableTrack("kicks", part->trackStates["kicks"]);
+                    trackManager.enableTrack("drums", part->trackStates["drums"]);
+                    trackManager.enableTrack("percs", part->trackStates["percs"]);
+                    
+                    // Restore BPM (only if different to avoid unnecessary resets)
+                    if (std::abs(sequencer.getBPM() - part->bpm) > 0.1) {
+                        sequencer.setBPM(part->bpm);
+                        audioEngine.setBPM(part->bpm);
+                    }
+                    
+                    // Restore melody ONLY if it changed (avoid "unplugged aux" sound)
+                    if (part->melodyId >= 0 && part->melodyId < static_cast<int>(loopIds.size())) {
+                        if (part->melodyId != previousMelodyId) {
+                            // Different melody - need to switch
+                            currentLoopIndex = part->melodyId;
+                            audioEngine.stopBackgroundLoop();
+                            audioEngine.setBackgroundLoop(loopIds[currentLoopIndex], true);
+                        }
+                        // If same melody, just let it keep playing
+                        currentLoopIndex = part->melodyId;
+                    }
+                    
+                    // Note: We don't reset the sequencer here to keep playback continuous
+                    statusMessage = "Auto-advanced to: " + part->name;
+                }
+                
+                nextPartId = -1;
+            }
+        }
+        
         // Get current step from audio engine (for display only - triggering happens in audio callback)
         int currentStep = audioEngine.getCurrentStep();
 
@@ -758,78 +830,135 @@ int main(int argc, char* argv[]) {
 
                 patternRow++; // Empty line before pattern
                 
-                // Draw pattern visualization (piano roll style)
+                // TIMELINE VISUALIZATION - Show all parts horizontally
                 std::vector<std::string> trackIds = {"kicks", "hats", "drums", "percs"};
                 std::vector<std::string> trackLabels = {"KICKS:", "HATS: ", "DRUMS:", "PERCS:"};
                 
+                // Calculate which part and step we're currently in
+                const auto& allParts = partManager.getAllParts();
+                int currentPartIndex = partManager.findPartIndex(partManager.getCurrentPartId());
+                int globalStep = currentPartIndex * 32 + currentStep; // Current position in timeline
+                
+                // Draw each track row across all parts
                 for (size_t t = 0; t < trackIds.size(); t++)
                 {
-                    const auto* track = trackManager.getTrack(trackIds[t]);
-                    if (!track) continue;
-                    
                     // Draw track label with color
                     attron(COLOR_PAIR(2) | A_BOLD);
                     mvprintw(patternRow, 0, "%s", trackLabels[t].c_str());
                     attroff(COLOR_PAIR(2) | A_BOLD);
                     
-                    // Draw 32 steps
-                    for (int step = 0; step < 32; step++)
-                    {
-                        // Count samples for this track at this step
-                        int count = 0;
-                        if (track->enabled && step < static_cast<int>(track->pattern.size()))
-                        {
-                            count = track->pattern[step].size();
-                        }
-                        
-                        // Choose character to display
-                        char displayChar = '.';
-                        if (count == 1) {
-                            displayChar = '#';
-                        } else if (count > 1 && count <= 9) {
-                            displayChar = '0' + count;
-                        } else if (count > 9) {
-                            displayChar = '+';
-                        }
-                        
-                        // Highlight current step
-                        if (step == currentStep) {
-                            attron(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
-                        }
-                        
-                        mvprintw(patternRow, 7 + step, "%c", displayChar);
-                        
-                        if (step == currentStep) {
-                            attroff(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
-                        }
-                    }
+                    int stepOffset = 7; // Starting column for steps
                     
-                    // Show track status (enabled/muted)
-                    if (track->enabled) {
-                        attron(COLOR_PAIR(2));
-                        mvprintw(patternRow, 41, "[#]");
-                        attroff(COLOR_PAIR(2));
-                    } else {
-                        attron(COLOR_PAIR(1) | A_DIM);
-                        mvprintw(patternRow, 41, "[ ]");
-                        attroff(COLOR_PAIR(1) | A_DIM);
+                    // Draw each part's pattern sequentially
+                    for (size_t partIdx = 0; partIdx < allParts.size(); partIdx++)
+                    {
+                        const auto& part = allParts[partIdx];
+                        
+                        // Get the track pattern for this part
+                        // We need to temporarily apply this part's settings to get its pattern
+                        bool isCurrentPart = (static_cast<int>(partIdx) == currentPartIndex);
+                        
+                        // For non-current parts, we need to generate their patterns
+                        core::TrackManager tempTrackManager;
+                        if (!isCurrentPart) {
+                            tempTrackManager.setPatternMode(part.patternMode);
+                            if (!part.seed.empty()) {
+                                tempTrackManager.generatePatterns(part.seed, 32);
+                            }
+                            // Even if seed is empty, tempTrackManager will have empty patterns (all dots)
+                        }
+                        
+                        const core::TrackManager* tmgr = isCurrentPart ? &trackManager : &tempTrackManager;
+                        const auto* track = tmgr->getTrack(trackIds[t]);
+                        
+                        // Draw 32 steps for this part
+                        for (int step = 0; step < 32; step++)
+                        {
+                            int absoluteStep = partIdx * 32 + step;
+                            
+                            // Count samples for this track at this step
+                            int count = 0;
+                            if (track && part.trackStates.count(trackIds[t]) > 0 && 
+                                part.trackStates.at(trackIds[t]) && 
+                                step < static_cast<int>(track->pattern.size()))
+                            {
+                                count = track->pattern[step].size();
+                            }
+                            
+                            // Choose character to display
+                            char displayChar = '.';
+                            if (count == 1) {
+                                displayChar = '#';
+                            } else if (count > 1 && count <= 9) {
+                                displayChar = '0' + count;
+                            } else if (count > 9) {
+                                displayChar = '+';
+                            }
+                            
+                            // Highlight current step in the timeline
+                            if (absoluteStep == globalStep) {
+                                attron(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                            }
+                            
+                            mvprintw(patternRow, stepOffset + absoluteStep, "%c", displayChar);
+                            
+                            if (absoluteStep == globalStep) {
+                                attroff(COLOR_PAIR(3) | A_BOLD | A_REVERSE);
+                            }
+                        }
                     }
                     
                     patternRow++;
                 }
                 
-                // Draw beat markers (every 4 steps)
+                // Draw part boundaries and beat markers
                 mvprintw(patternRow, 0, "      ");
-                for (int beat = 0; beat < 32; beat += 4) {
-                    mvprintw(patternRow, 7 + beat, "%d", beat);
+                int stepOffset = 7;
+                for (size_t partIdx = 0; partIdx < allParts.size(); partIdx++)
+                {
+                    // Part separator
+                    if (partIdx > 0) {
+                        attron(COLOR_PAIR(2) | A_BOLD);
+                        mvprintw(patternRow, stepOffset + partIdx * 32 - 1, "|");
+                        attroff(COLOR_PAIR(2) | A_BOLD);
+                    }
+                    
+                    // Beat markers (every 8 steps to save space)
+                    for (int beat = 0; beat < 32; beat += 8) {
+                        int absoluteStep = partIdx * 32 + beat;
+                        mvprintw(patternRow, stepOffset + absoluteStep, "%d", beat);
+                    }
                 }
                 patternRow++;
                 
                 // Draw current step indicator
                 mvprintw(patternRow, 0, "      ");
                 attron(COLOR_PAIR(3) | A_BOLD);
-                mvprintw(patternRow, 7 + currentStep, "^");
+                mvprintw(patternRow, 7 + globalStep, "^");
                 attroff(COLOR_PAIR(3) | A_BOLD);
+                
+                // Draw part labels below timeline
+                patternRow++;
+                mvprintw(patternRow, 0, "      ");
+                for (size_t partIdx = 0; partIdx < allParts.size(); partIdx++)
+                {
+                    bool isCurrent = (static_cast<int>(partIdx) == currentPartIndex);
+                    
+                    if (isCurrent) {
+                        attron(COLOR_PAIR(3) | A_BOLD);
+                    } else {
+                        attron(COLOR_PAIR(1) | A_DIM);
+                    }
+                    
+                    // Show part number at the start of each part's section
+                    mvprintw(patternRow, 7 + partIdx * 32, "P%zu", partIdx + 1);
+                    
+                    if (isCurrent) {
+                        attroff(COLOR_PAIR(3) | A_BOLD);
+                    } else {
+                        attroff(COLOR_PAIR(1) | A_DIM);
+                    }
+                }
                 
                 patternRow++;
             }

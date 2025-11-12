@@ -26,6 +26,45 @@ int PartManager::createPart(const std::string& name) {
     return newPart.id;
 }
 
+int PartManager::createPartAfterCurrent(const std::string &name)
+{
+    Part newPart;
+    newPart.id = nextId_++;
+    newPart.name = name;
+
+    // Copy settings from current part if one exists
+    Part *current = getCurrentPart();
+    if (current)
+    {
+        newPart.patternMode = current->patternMode;
+        newPart.seed = current->seed;
+        newPart.trackStates = current->trackStates;
+        newPart.melodyId = current->melodyId;
+        newPart.bpm = current->bpm;
+        newPart.bars = current->bars;
+
+        // Insert after current part
+        int currentIndex = findPartIndex(currentPartId_);
+        if (currentIndex != -1)
+        {
+            parts_.insert(parts_.begin() + currentIndex + 1, newPart);
+        }
+        else
+        {
+            parts_.push_back(newPart);
+        }
+    }
+    else
+    {
+        // No current part, just add at end
+        parts_.push_back(newPart);
+        currentPartId_ = newPart.id;
+    }
+
+    std::cout << "[PartManager] Created part " << newPart.id << " after current: \"" << name << "\"" << std::endl;
+    return newPart.id;
+}
+
 bool PartManager::deletePart(int partId) {
     int index = findPartIndex(partId);
     if (index == -1) {
@@ -154,7 +193,30 @@ int PartManager::duplicateCurrentPart() {
     if (currentPartId_ == -1) {
         return -1;
     }
-    return duplicatePart(currentPartId_);
+
+    const Part *source = getCurrentPart();
+    if (!source)
+    {
+        return -1;
+    }
+
+    Part newPart = *source; // Copy all settings
+    newPart.id = nextId_++;
+    newPart.name = source->name + " (copy)";
+
+    // Insert after current part
+    int currentIndex = findPartIndex(currentPartId_);
+    if (currentIndex != -1)
+    {
+        parts_.insert(parts_.begin() + currentIndex + 1, newPart);
+    }
+    else
+    {
+        parts_.push_back(newPart);
+    }
+
+    std::cout << "[PartManager] Duplicated current part -> " << newPart.id << std::endl;
+    return newPart.id;
 }
 
 bool PartManager::hasNextPart() const {

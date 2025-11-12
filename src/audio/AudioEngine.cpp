@@ -160,6 +160,12 @@ void AudioEngine::mixAudio(float* outputBuffer, unsigned int nFrames) {
                 // SYNC FIX: Reset melody position when pattern loops (step 0)
                 if (step == 0 && lastStep_ != -1) {
                     backgroundLoopPosition_ = 0;
+
+                    // Part completion detected (wrapped from 31 -> 0)
+                    if (partCompleteCallback_)
+                    {
+                        partCompleteCallback_();
+                    }
                 }
                 
                 // Get samples to trigger for this step
@@ -273,6 +279,12 @@ void AudioEngine::setBPM(double bpm) {
 void AudioEngine::setStepCallback(std::function<std::vector<int>(int)> callback) {
     stepCallback_ = callback;
     std::cout << "[AudioEngine] Step callback registered" << std::endl;
+}
+
+void AudioEngine::setPartCompleteCallback(std::function<void()> callback)
+{
+    partCompleteCallback_ = callback;
+    std::cout << "[AudioEngine] Part complete callback registered" << std::endl;
 }
 
 void AudioEngine::resetSequencer() {

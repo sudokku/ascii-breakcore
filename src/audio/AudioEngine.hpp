@@ -47,6 +47,7 @@ public:
     void setBPM(double bpm);
     double getBPM() const { return bpm_; }
     void setStepCallback(std::function<std::vector<int>(int)> callback);
+    void setPartCompleteCallback(std::function<void()> callback);
     void resetSequencer();
     int getCurrentStep() const { return currentStep_; }
     
@@ -91,6 +92,7 @@ private:
     int lastStep_;
     int stepCount_;  // Total steps in pattern (usually 32)
     std::function<std::vector<int>(int)> stepCallback_;  // Gets samples for a step
+    std::function<void()> partCompleteCallback_;         // Called when pattern completes (step 31->0)
     std::vector<int> pendingSamples_;  // Samples to trigger in current buffer
 };
 

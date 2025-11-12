@@ -16,6 +16,7 @@ public:
     
     // Part management
     int createPart(const std::string& name = "Untitled");
+    int createPartAfterCurrent(const std::string& name = "Untitled");  // Insert after current
     bool deletePart(int partId);
     Part* getPart(int partId);
     const Part* getPart(int partId) const;
